@@ -43,3 +43,5 @@ next-env.d.ts
 # storage temp files
 data/*.tmp
 
+# playwright cli artifacts
+.playwright-cli/

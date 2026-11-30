@@ -13,7 +13,7 @@ interface StickyRecruiterBarProps {
 
 const COPY = {
   en: {
-    status: "Available for Remote (EU)",
+    status: "Poland · Open to Relocation / Remote EU",
     fastTrack: "Executive Brief",
     cv: "ATS CV",
     copyEmail: "Copy Email",
@@ -23,7 +23,7 @@ const COPY = {
     linkedin: "LinkedIn",
   },
   pl: {
-    status: "Dostępny zdalnie (UE)",
+    status: "Polska · Relokacja / Zdalnie UE",
     fastTrack: "Executive Brief",
     cv: "CV (PDF)",
     copyEmail: "Kopiuj Email",
@@ -55,7 +55,7 @@ export function StickyRecruiterBar({ lang, onOpenRecruiterModal }: StickyRecruit
         initial={{ y: 50, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
-        className="pointer-events-auto flex items-center justify-between sm:justify-start gap-1 min-[360px]:gap-1.5 sm:gap-3 px-2 py-1.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-[#11100e]/95 border border-white/[0.14] backdrop-blur-xl shadow-2xl shadow-black/90 w-full max-w-md sm:max-w-4xl"
+        className="pointer-events-auto flex items-center justify-between sm:justify-start gap-1 min-[360px]:gap-1.5 sm:gap-3 px-2 py-1.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-[#11100e]/95 border border-white/[0.14] backdrop-blur-md shadow-2xl shadow-black/90 w-full max-w-md sm:max-w-4xl"
       >
         {/* Status indicator (Desktop only) */}
         <div className="hidden md:flex items-center gap-2 pr-1 border-r border-white/[0.1] shrink-0">

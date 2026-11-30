@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStoredInquiries, saveStoredInquiries } from "@/app/api/inquiries/route";
+import { formatIsoTimestamp } from "@/lib/date-formatter";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ function isRateLimited(req: Request): boolean {
   return false;
 }
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<NextResponse> {
   try {
     if (isRateLimited(req)) {
       return NextResponse.json(
@@ -37,7 +38,24 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
+    let body: {
+      name?: string;
+      email?: string;
+      projectType?: string;
+      message?: string;
+      rodo?: boolean;
+    };
+    try {
+      body = await req.json();
+    } catch {
+      try {
+        const rawText = await req.text();
+        body = JSON.parse(rawText);
+      } catch {
+        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+      }
+    }
+
     const { name, email, projectType, message, rodo } = body;
 
     if (!name || !email || !message || !rodo) {
@@ -61,6 +79,9 @@ export async function POST(req: Request) {
     // Persist inquiry to server storage for admin panel
     try {
       const inquiries = getStoredInquiries();
+      const now = new Date();
+      const fullDateTime = formatIsoTimestamp(now);
+
       const newInquiry = {
         id: `inq-${Date.now().toString(36)}`,
         name: trimmedName,
@@ -68,10 +89,7 @@ export async function POST(req: Request) {
         projectType: trimmedProjectType,
         message: trimmedMessage,
         status: "new" as const,
-        date:
-          new Date().toLocaleDateString("sv-SE") +
-            " " +
-            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        date: fullDateTime,
       };
       inquiries.unshift(newInquiry);
       if (inquiries.length > 500) {

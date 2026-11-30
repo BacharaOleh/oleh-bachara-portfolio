@@ -123,6 +123,7 @@ export function GoodvalleyVisualizer({ lang }: GoodvalleyVisualizerProps) {
   // Oscilloscope generator
   useEffect(() => {
     const interval = setInterval(() => {
+      if (document.hidden) return;
       setWavePoints((prev) => {
         const next = [...prev];
         if (next.length > 30) next.shift();

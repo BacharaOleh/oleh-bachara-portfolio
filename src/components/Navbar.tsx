@@ -63,7 +63,7 @@ export function Navbar({ lang, setLang, onOpenRecruiterModal }: NavbarProps) {
   };
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.09] bg-[#11100e]/90 backdrop-blur-xl pt-[env(safe-area-inset-top,0px)]">
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.09] bg-[#11100e]/92 backdrop-blur-md pt-[env(safe-area-inset-top,0px)]">
       <div className="container-custom flex min-h-18 sm:min-h-20 items-center justify-between py-3.5 sm:py-4">
         {/* Brand identity */}
         <button onClick={() => navigate("#top")} className="flex items-center gap-2.5 sm:gap-3 text-left cursor-pointer min-h-[44px]">
@@ -73,7 +73,7 @@ export function Navbar({ lang, setLang, onOpenRecruiterModal }: NavbarProps) {
               Roman Deyneko
             </span>
             <span className="block mt-0.5 font-mono text-[8.5px] sm:text-[9px] uppercase tracking-[0.14em] text-[#c4a160] max-w-[130px] min-[380px]:max-w-none truncate min-[380px]:whitespace-normal">
-              {lang === "pl" ? "Główny Inżynier Hardware & Full-Stack" : "Lead Hardware & Full-Stack Architect"}
+              {lang === "pl" ? "Inżynier Automatyki (Controls) · IMS & SCADA" : "Controls & Automation Engineer · IMS & SCADA"}
             </span>
           </span>
         </button>

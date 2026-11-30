@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 import type { Lang } from "@/data/portfolio-data";
 import { CaseArtwork, type ArtworkId } from "@/components/CaseArtwork";
+import { orderProjectsForVersion } from "@/lib/target-versioning-logic";
 
 const COPY = {
   en: {
     eyebrow: "Selected systems",
-    title: "Four flagship engineering systems where architecture, firmware, Android and industrial automation meet.",
+    title: "Four flagship engineering systems where controls engineering, IMS/SCADA, and precision R&D prototyping meet.",
     read: "Read system case",
     caption: "Technical blueprints / click any system card to explore interactive schematics, simulators and verified dossiers.",
     projects: [
@@ -15,30 +16,30 @@ const COPY = {
         number: "01",
         title: "San-Pajda: Turbomixer SCADA & Oven Energy Optimization",
         description:
-          "Turnkey Turbomixer SCADA integration (57-day schedule) and gas oven recipe optimization.",
+          "Turnkey Turbomixer SCADA integration (57-day schedule) and gas oven recipe optimization in Structured Text.",
         result: "+33% throughput, 71,124 PLN/yr gas savings, 25.4k PLN CAPEX.",
         visualProof: "🔍 5 Engineering Blueprints & CAD Dossier",
-        tags: ["Siemens S7-1200", "WinCC SCADA", "PID Loops", "57d Gantt"],
+        tags: ["Siemens S7 (TIA Portal)", "SCADA & WinCC", "PID Loops", "Structured Text"],
       },
       {
         id: "goodvalley-automation",
         number: "02",
         title: "Goodvalley: Food Processing Lines & PLC Automation",
         description:
-          "Food processing line commissioning, Siemens S7 PLC logic refactoring, and sensor de-jitter.",
+          "Food processing line commissioning, Siemens S7 PLC logic refactoring in ST, and high-speed sensor de-jitter.",
         result: "-40% unscheduled micro-downtime, 99.4% line stability.",
         visualProof: "⚡ Interactive Sensor De-Jitter & PLC Lab",
-        tags: ["Siemens S7-1500", "Sensor De-Jitter", "workTime WFM", "Energy Meters"],
+        tags: ["Siemens S7-1500 (ST)", "Vision & Sensorics", "IMS & Telemetry", "Downtime -40%"],
       },
       {
         id: "wfm-industrial-mes",
         number: "03",
         title: "WFM & Industrial MES Platform",
         description:
-          "Real-time production dispatching, React 19 Canvas floor plan, and machine telemetry streaming.",
+          "Real-time production dispatching, OPC UA / MQTT machine telemetry, and React 19 Canvas floor plan.",
         result: "End-to-end dispatching with same-day parcel dispatch SLA under 12 hours.",
         visualProof: "🖥️ Live 2D Shopfloor Canvas Digital Twin",
-        tags: ["React 19 Canvas", "FastAPI Async", "Raspberry Pi", "SLA <12h"],
+        tags: ["MES Platform Core", "OPC UA & MQTT", "Python / FastAPI", "Canvas 2D Twin"],
       },
       {
         id: "embedded-mesh-iot",
@@ -48,45 +49,45 @@ const COPY = {
           "Zero-router P2P wireless mesh on ESP32-C6 via ESP-NOW with RS485 and Wiegand integration.",
         result: "Sub-10ms packet delivery and ≥ 99.2% uptime across harsh factory environments.",
         visualProof: "📡 Live Mesh Topology & Failover Simulator",
-        tags: ["ESP32-C6", "ESP-NOW P2P", "FreeRTOS", "RS485 + Wiegand"],
+        tags: ["ESP32-C6 / ARM", "FreeRTOS", "RS-485 / Modbus", "<10ms Mesh"],
       },
     ],
   },
   pl: {
     eyebrow: "Wybrane systemy",
-    title: "Cztery flagowe systemy inżynierskie, w których łączą się architektura, firmware, Android i automatyzacja przemysłowa.",
+    title: "Cztery flagowe systemy inżynierskie, w których łączą się inżynieria sterowania, architektura IMS/SCADA i prototypowanie maszyn R&D.",
     read: "Zobacz studium przypadku",
-    caption: "Kreslenia techniczne / kliknij dowolną kartę, aby otworzyć interaktywne schematy, symulatory i dośrodkowe dossier.",
+    caption: "Rysunki techniczne / kliknij dowolną kartę, aby otworzyć interaktywne schematy, symulatory i szczegółowe dossier.",
     projects: [
       {
         id: "san-pajda-automation",
         number: "01",
         title: "San-Pajda: SCADA Turbomikser & Optymalizacja Energetyczna Pieca",
         description:
-          "Wdrożenie sterowania turbomikserem (57 dni) oraz optymalizacja pieca gazowego bezów.",
+          "Wdrożenie sterowania turbomikserem (57 dni) oraz optymalizacja pieca gazowego bezów w Structured Text.",
         result: "+33% wydajności pieca, 71 124 PLN/rok oszczędności gazu, 25.4k PLN CAPEX.",
-        visualProof: "🔍 5 Schematów Procesowych & Kreslenia CAD",
-        tags: ["Siemens S7-1200", "WinCC SCADA", "PID Palników", "Gantt 57 dni"],
+        visualProof: "🔍 5 Schematów Procesowych & Dokumentacja CAD",
+        tags: ["Siemens S7 (TIA Portal)", "SCADA & WinCC", "Pętle PID", "Structured Text"],
       },
       {
         id: "goodvalley-automation",
         number: "02",
         title: "Goodvalley: Linie Przetwórstwa & Automatyzacja PLC",
         description:
-          "Uruchomienia linii przetwórczych, refaktoring programów Siemens S7 PLC i eliminacja drgań czujników.",
+          "Uruchomienia linii przetwórczych, refaktoring programów Siemens S7 PLC (ST) i eliminacja drgań czujników.",
         result: "-40% redukcji mikroprzestojów, 99.4% stabilności linii.",
         visualProof: "⚡ Interaktywny Oscyloskop De-Jitter & PLC",
-        tags: ["Siemens S7-1500", "Filtracja Sygnałów", "workTime WFM", "Liczniki Energii"],
+        tags: ["Siemens S7-1500 (ST)", "Sensoryka & Wizja", "IMS & Telemetria", "Przestoje -40%"],
       },
       {
         id: "wfm-industrial-mes",
         number: "03",
         title: "WFM & Przemysłowa Platforma MES",
         description:
-          "Zarządzanie produkcją live, plan hali na React 19 Canvas i asynchroniczne kolejkowanie maszyn.",
+          "Zarządzanie produkcją live, telemetria maszyn OPC UA / MQTT oraz cyfrowy bliźniak hali React 19 Canvas.",
         result: "Kompletny przepływ zleceń z czasem realizacji wysyłki poniżej 12 godzin.",
         visualProof: "🖥️ Cyfrowy Bliźniak 2D Canvas Hali Live",
-        tags: ["React 19 Canvas", "FastAPI Async", "Raspberry Pi", "SLA <12h"],
+        tags: ["Platforma MES Core", "OPC UA & MQTT", "Python / FastAPI", "Bliźniak 2D Canvas"],
       },
       {
         id: "embedded-mesh-iot",
@@ -96,14 +97,35 @@ const COPY = {
           "Bezrouterowa sieć kratowa P2P na ESP32-C6 (ESP-NOW) z magistralą RS485 i protokołem Wiegand.",
         result: "Opóźnienia pakietów <10ms i dostępność ≥ 99.2% w warunkach przemysłowych.",
         visualProof: "📡 Interaktywny Symulator Sieci Mesh",
-        tags: ["ESP32-C6", "ESP-NOW P2P", "FreeRTOS", "RS485 + Wiegand"],
+        tags: ["ESP32-C6 / ARM", "FreeRTOS", "RS-485 / Modbus", "Mesh <10ms"],
       },
     ],
   },
 } as const;
 
-export function SelectedWork({ lang }: { lang: Lang }) {
+interface SelectedProjectItem {
+  id: string;
+  number: string;
+  title: string;
+  description: string;
+  result: string;
+  visualProof: string;
+  tags: readonly string[];
+}
+
+export function SelectedWork({
+  lang,
+  projectOrder,
+}: {
+  lang: Lang;
+  projectOrder?: string[];
+}) {
   const t = COPY[lang];
+  const baseProjects: readonly SelectedProjectItem[] = t.projects;
+  const orderedProjects = projectOrder
+    ? orderProjectsForVersion(baseProjects, projectOrder)
+    : baseProjects;
+
   return (
     <section id="work" className="scroll-mt-20 py-16 sm:py-28 lg:py-36 overflow-hidden w-full max-w-full">
       <div className="container-custom">
@@ -112,13 +134,13 @@ export function SelectedWork({ lang }: { lang: Lang }) {
           <h2 className="display-lg max-w-4xl text-[#eeece5] lg:col-span-8">{t.title}</h2>
         </div>
         <div className="mt-2">
-          {t.projects.map((project) => (
+          {orderedProjects.map((project, idx) => (
             <Link
               key={project.id}
               href={`/projects/${project.id}`}
               className="case-row group cursor-pointer hover:bg-white/[0.02] active:bg-white/[0.04] rounded-xl px-2 sm:px-0 transition-colors"
             >
-              <p className="case-row__number">{project.number}</p>
+              <p className="case-row__number">{String(idx + 1).padStart(2, "0")}</p>
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="case-row__title">{project.title}</h3>

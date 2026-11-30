@@ -29,12 +29,10 @@ a,
 }
 
 html {
-  scroll-behavior: smooth;
   color-scheme: dark;
   background-color: var(--ink);
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
   overflow-x: clip;
 }
 
@@ -45,7 +43,6 @@ body {
   min-height: 100vh;
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
   overflow-x: clip;
   position: relative;
   text-rendering: optimizeLegibility;
@@ -68,9 +65,12 @@ h1, h2, h3, h4, h5, h6, .font-display {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 60;
-  opacity: 0.23;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E");
+  z-index: 30;
+  opacity: 0.2;
+  transform: translateZ(0);
+  will-change: transform;
+  contain: strict;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E");
 }
 
 .brand-mark {
@@ -245,7 +245,7 @@ h1, h2, h3, h4, h5, h6, .font-display {
   gap: 0.75rem 1rem;
   padding: 1.6rem 0;
   border-bottom: 1px solid var(--soft-line);
-  transition: padding 220ms ease;
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1), background-color 220ms ease;
 }
 
 .case-row > *:nth-child(3) {
@@ -259,7 +259,7 @@ h1, h2, h3, h4, h5, h6, .font-display {
 .case-row__description { max-width: 34rem; margin-top: 0.85rem; font-size: 0.94rem; line-height: 1.55; color: var(--stone); }
 .case-row__result { margin-top: 0.8rem; font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.55; color: var(--gold); }
 .case-row__link { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.9rem; color: var(--paper); font-size: 0.82rem; }
-.case-row:hover { padding-left: 0.55rem; padding-right: 0.55rem; }
+.case-row:hover { transform: translateX(0.35rem); }
 .case-row:hover .case-row__title { color: var(--gold); }
 
 .case-cover { margin-top: 3.5rem; }

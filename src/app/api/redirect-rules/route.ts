@@ -52,7 +52,7 @@ function saveStoredRedirectConfig(config: RedirectConfig): void {
   writeJsonData(STORAGE_FILE, config);
 }
 
-export async function GET() {
+export async function GET(): Promise<NextResponse> {
   const config = getStoredRedirectConfig();
   return NextResponse.json({
     success: true,
@@ -60,9 +60,26 @@ export async function GET() {
   });
 }
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<NextResponse> {
   try {
-    const body = await req.json();
+    let body: {
+      action?: string;
+      mode?: string;
+      customUrl?: string;
+      enabled?: boolean;
+      maintenanceMode?: boolean;
+      config?: Partial<RedirectConfig>;
+    };
+    try {
+      body = await req.json();
+    } catch {
+      try {
+        const rawText = await req.text();
+        body = JSON.parse(rawText);
+      } catch {
+        return NextResponse.json({ success: false, error: "Invalid JSON payload" }, { status: 400 });
+      }
+    }
     const config = getStoredRedirectConfig();
 
     if (!config.stats) {

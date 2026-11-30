@@ -46,14 +46,14 @@ const SAN_PAJDA_ARTIFACTS: BlueprintArtifact[] = [
   {
     id: "layout",
     titleEn: "02. Meringue Baking Grid CAD Layout (+33%)",
-    titlePl: "02. Kreslenie Rozkładu Blachy Bezów (+33%)",
+    titlePl: "02. Rysunek Rozkładu Blachy Bezów (+33%)",
     src: "/images/cases/meringue-layout-drawing.png",
     badgeEn: "CAD Optimization",
     badgePl: "Optymalizacja CAD",
     descEn:
-      "Geometric dense nesting recalculation increasing per-tray payload from 48 to 64 units (+33% throughput) without merge defects.",
+      "Geometric dense nesting recalculation increasing per-tray payload from 72 to 108 units (+33% throughput) without merge defects.",
     descPl:
-      "Geometryczne przeliczenie gęstego upakowania zwiększające wsad blachy z 48 do 64 sztuk (+33% wydajności) bez zlewów.",
+      "Geometryczne przeliczenie gęstego upakowania zwiększające wsad blachy z 72 do 108 sztuk (+33% wydajności) bez zlewów.",
   },
   {
     id: "savings",
@@ -174,6 +174,7 @@ export function SanPajdaVisualizer({ lang }: SanPajdaVisualizerProps) {
   const [temps, setTemps] = useState({ z1: 160.2, z2: 125.1, z3: 95.3 });
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       setTemps({
         z1: Number((160 + (Math.random() - 0.5) * 0.8).toFixed(1)),
         z2: Number((125 + (Math.random() - 0.5) * 0.6).toFixed(1)),

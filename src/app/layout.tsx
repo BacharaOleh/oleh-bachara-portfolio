@@ -33,31 +33,38 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://nekorom.eu"),
-  title: "Roman Deyneko — Lead Hardware, Embedded & Full-Stack Architect",
+  title: "Roman Deyneko — Controls & Automation Engineer · IMS & SCADA Architect · R&D Machine Prototyping",
   description:
-    "Portfolio of Roman Deyneko — Head of R&D / Lead Architect across ESP32-C6 firmware, robotics CNC, ESP-NOW mesh, Raspberry Pi, and industrial MES platforms.",
+    "Portfolio of Roman Deyneko — Controls Engineer (Siemens S7, Beckhoff, Structured Text IEC 61131-3, Computer Vision) & IMS Engineer (Ignition SCADA, MES, OPC UA, MQTT, Python). Poland (Open to Relocation / Hybrid) & Remote EU.",
   keywords: [
-    "Hardware Engineer",
-    "Embedded Systems",
+    "Controls Engineer",
+    "IMS Engineer",
+    "Siemens S7",
+    "Structured Text",
+    "IEC 61131-3",
+    "SCADA Ignition",
+    "OPC UA",
+    "MQTT",
+    "Machine Prototyping",
+    "Computer Vision",
+    "OpenCV",
+    "Measurement Systems",
+    "Factory IO",
     "ESP32-C6",
-    "ESP-NOW Mesh",
-    "Robotics",
-    "CNC Machining",
     "MES Architecture",
     "Python FastAPI",
-    "React 19",
-    "Raspberry Pi",
     "Roman Deyneko",
-    "Poland",
     "Przechlewo",
+    "Pomorskie",
+    "Poland",
   ],
   authors: [{ name: "Roman Deyneko" }],
   creator: "Roman Deyneko",
   openGraph: {
     type: "website",
     locale: "en_US",
-    title: "Roman Deyneko — Lead Hardware, Embedded & Full-Stack Architect",
-    description: "ESP32-C6 firmware, robotics CNC, ESP-NOW mesh, Raspberry Pi edge gateways, and industrial MES platforms.",
+    title: "Roman Deyneko — Controls & Automation Engineer · IMS & SCADA Architect",
+    description: "Controls Engineering (Siemens S7, Structured Text, Vision) & IMS / SCADA Architecture (Ignition, MES, OPC UA, MQTT, Python). Poland (Open to Relocation / Hybrid) & Remote EU.",
     siteName: "Roman Deyneko Portfolio",
     url: process.env.NEXT_PUBLIC_SITE_URL || "https://nekorom.eu",
     images: [
@@ -126,13 +133,12 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" suppressHydrationWarning className={`dark scroll-smooth ${dmSans.variable} ${newsreader.variable} ${ibmPlexMono.variable}`}>
-      <body suppressHydrationWarning className="bg-[#11100e] text-[#eeece5] antialiased overflow-x-hidden min-h-screen">
+    <html lang="en" suppressHydrationWarning className={`dark ${dmSans.variable} ${newsreader.variable} ${ibmPlexMono.variable}`}>
+      <body suppressHydrationWarning className="bg-[#11100e] text-[#eeece5] antialiased overflow-x-clip min-h-screen">
         <Script
-          defer
           src="https://umami.nekorom.eu/script.js"
           data-website-id="b8310bfb-6470-4008-85d8-80e92852dbe1"
-          strategy="afterInteractive"
+          strategy="lazyOnload"
         />
         <Script id="matomo-analytics" strategy="afterInteractive">
           {`
@@ -153,20 +159,22 @@ export default function RootLayout({
             })();
           `}
         </Script>
-        <Script id="posthog-analytics" strategy="afterInteractive">
-          {`
-            !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags startSessionRecording stopSessionRecording sessionRecordingStarted".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1.0)}(document,window.posthog||[]);
-            posthog.init('phc_local_instance', {
-                api_host: 'https://spy.nekorom.eu',
-                person_profiles: 'always',
-                session_recording: {
-                    recordCrossOriginIframes: true,
-                },
-                autocapture: true,
-                cross_subdomain_cookie: true
-            });
-          `}
-        </Script>
+        {process.env.NEXT_PUBLIC_POSTHOG_KEY && (
+          <Script id="posthog-analytics" strategy="afterInteractive">
+            {`
+              !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags startSessionRecording stopSessionRecording sessionRecordingStarted".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1.0)}(document,window.posthog||[]);
+              posthog.init('${process.env.NEXT_PUBLIC_POSTHOG_KEY}', {
+                  api_host: '${process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com"}',
+                  person_profiles: 'always',
+                  session_recording: {
+                      recordCrossOriginIframes: true,
+                  },
+                  autocapture: true,
+                  cross_subdomain_cookie: true
+              });
+            `}
+          </Script>
+        )}
         <Suspense fallback={null}>
           <VisitorTracker />
           <MaintenanceBanner />

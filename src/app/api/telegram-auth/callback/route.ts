@@ -3,14 +3,27 @@ import { getOrInitSecurityConfig, generateSessionToken } from "@/app/api/admin-a
 
 export const dynamic = "force-dynamic";
 
-function decodeJwtPayload(token: string) {
+interface TelegramJwtClaims {
+  sub?: string;
+  id?: string;
+  name?: string;
+  first_name?: string;
+  last_name?: string;
+  preferred_username?: string;
+  username?: string;
+  picture?: string;
+  photo_url?: string;
+  phone_number?: string;
+}
+
+function decodeJwtPayload(token: string): TelegramJwtClaims | null {
   try {
     const parts = token.split(".");
     if (parts.length < 2) return null;
     const base64Url = parts[1];
     const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
     const jsonPayload = Buffer.from(base64, "base64").toString("utf-8");
-    return JSON.parse(jsonPayload);
+    return JSON.parse(jsonPayload) as TelegramJwtClaims;
   } catch (e) {
     console.error("Failed to decode JWT payload:", e);
     return null;
@@ -26,7 +39,7 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
-export async function GET(request: Request) {
+export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const error = url.searchParams.get("error");

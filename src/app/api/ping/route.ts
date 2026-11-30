@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { formatIsoTimestamp } from "@/lib/date-formatter";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,7 @@ const DEFAULT_TARGETS = [
 ];
 
 function getFormattedPingTimestamp(): string {
-  const now = new Date();
-  const dateStr = now.toLocaleDateString("sv-SE");
-  const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  return `${dateStr} ${timeStr}`;
+  return formatIsoTimestamp(new Date());
 }
 
 async function measurePing(target: { domain: string; url: string }): Promise<PingResult> {
@@ -65,7 +63,7 @@ async function measurePing(target: { domain: string; url: string }): Promise<Pin
   }
 }
 
-export async function GET(request: Request) {
+export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
   const customUrl = searchParams.get("url");
 

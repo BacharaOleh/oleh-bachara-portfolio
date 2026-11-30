@@ -6,51 +6,55 @@ import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/BrandMark";
 import { trackIntent } from "@/lib/intent-tracker";
 import type { Lang } from "@/data/portfolio-data";
+import type { HeroVersionCopy } from "@/lib/target-versioning-contract";
 
 interface HeroProps {
   lang: Lang;
   onOpenRecruiterModal: () => void;
+  heroOverride?: HeroVersionCopy;
+  recipientBadge?: string;
 }
 
 const COPY = {
   en: {
-    eyebrow: "⚡ Head of R&D / Lead Hardware, Embedded Systems & Full-Stack Architect",
-    title: "Precision Hardware, Distributed Mesh & Real-Time Industrial MES Platforms.",
-    leadPart1: "I build complete industrial IoT and robotics systems from hardware to cloud: autonomous ",
-    meshLinkText: "wireless mesh networks",
-    leadPart2: ", precision automated machinery, and real-time factory dashboards (MES) that cut operating costs and eliminate production downtime.",
+    eyebrow: "⚡ Controls Engineer · IMS & SCADA Architect · R&D Machine Prototyping Lead",
+    title: "Controls Systems, Industrial SCADA & R&D Machine Prototyping.",
+    leadPart1: "I engineer reliable industrial systems from concept to floor deployment: Siemens S7 & Beckhoff PLC controls (Structured Text IEC 61131-3), autonomous ",
+    meshLinkText: "low-latency wireless mesh",
+    leadPart2: ", SCADA & MES platforms (Ignition, OPC UA, MQTT), microcontrollers (ESP32), computer vision (OpenCV/Sick), and automated measurement setups.",
     primary: "Explore Case Studies",
     brief: "⚡ Executive Brief (1 min)",
     secondary: "Download CV (PDF)",
-    location: "Przechlewo, Poland · Remote EU / Hybrid",
+    location: "Poland (Pomorskie) · Open to Relocation / Hybrid / Remote EU",
     metrics: [
-      { value: "6+ Years", label: "Engineering Heritage", detail: "Mechanics, CNC & Embedded" },
-      { value: "Full-Cycle", label: "Hardware to Cloud", detail: "CAD/PCB → Linux → React MES" },
-      { value: "<10ms", label: "Mesh Latency", detail: "Sub-10ms P2P ESP-NOW delivery" },
-      { value: "+33% OEE", label: "Plant Optimization", detail: "San-Pajda & Goodvalley lines" },
+      { value: "IEC 61131-3", label: "Structured Text PLC", detail: "Siemens S7 & Beckhoff Controls" },
+      { value: "SCADA / MES", label: "IMS Architecture", detail: "Ignition, OPC UA & MQTT Data" },
+      { value: "ESP32 & MCUs", label: "Embedded Firmware", detail: "Custom Modules & <10ms Mesh" },
+      { value: "+33% OEE", label: "Plant Optimization", detail: "San-Pajda & Goodvalley Lines" },
     ],
   },
   pl: {
-    eyebrow: "⚡ Head of R&D / Główny Inżynier Hardware, Systemów Wbudowanych i Full-Stack",
-    title: "Precyzyjny Hardware, Rozproszony Mesh & Przemysłowe Platformy MES.",
-    leadPart1: "Buduję kompletne systemy IoT i robotyki przemysłowej od sprzętu po chmurę: autonomiczne ",
-    meshLinkText: "bezprzewodowe sieci kratowe (mesh)",
-    leadPart2: ", precyzyjne maszyny automatyczne oraz systemy monitorowania produkcji (MES), które redukują koszty operacyjne i eliminują przestoje.",
+    eyebrow: "⚡ Inżynier Automatyki (Controls) · Architekt IMS & SCADA · Lider Prototypowania Maszyn R&D",
+    title: "Systemy Sterowania (Controls), Przemysłowa SCADA & Prototypowanie Maszyn R&D.",
+    leadPart1: "Projektuję i wdrażam niezawodne układy przemysłowe od koncepcji po obiekt: sterowanie PLC Siemens S7 i Beckhoff (Structured Text IEC 61131-3), autonomiczne ",
+    meshLinkText: "niskolatencyjne sieci mesh",
+    leadPart2: ", integrację SCADA i MES (Ignition, OPC UA, MQTT), mikrokontrolery (ESP32), wizję maszynową (OpenCV/Sick) oraz zautomatyzowane stanowiska pomiarowe.",
     primary: "Zobacz Case Studies",
     brief: "⚡ Executive Brief (1 min)",
     secondary: "Pobierz CV (PDF)",
-    location: "Przechlewo, Polska · Zdalnie w UE / Hybryda",
+    location: "Polska (woj. pomorskie) · Gotowość do relokacji / Hybryda / Zdalnie UE",
     metrics: [
-      { value: "6+ Lat", label: "Zaplecze Inżynieryjne", detail: "Mechanika, CNC i Embedded" },
-      { value: "Full-Cycle", label: "Od Sprzętu do Chmury", detail: "CAD/PCB → Linux → React MES" },
-      { value: "<10ms", label: "Opóźnienie Mesh", detail: "Transmisja P2P ESP-NOW <10ms" },
+      { value: "IEC 61131-3", label: "Structured Text PLC", detail: "Sterowanie Siemens S7 & Beckhoff" },
+      { value: "SCADA / MES", label: "Architektura IMS", detail: "Ignition, OPC UA & Dane MQTT" },
+      { value: "ESP32 & MCU", label: "Firmware Wbudowany", detail: "Autorskie Płytki & Mesh <10ms" },
       { value: "+33% OEE", label: "Optymalizacja Linii", detail: "Linie San-Pajda & Goodvalley" },
     ],
   },
 } as const;
 
-export function Hero({ lang, onOpenRecruiterModal }: HeroProps) {
-  const t = COPY[lang];
+export function Hero({ lang, onOpenRecruiterModal, heroOverride, recipientBadge }: HeroProps) {
+  const baseCopy = COPY[lang];
+  const t = heroOverride ? { ...baseCopy, ...heroOverride } : baseCopy;
   const cvFile = lang === "pl" ? "cv-roman-deyneko-pl.pdf" : "cv-roman-deyneko-en.pdf";
 
   return (
@@ -66,6 +70,16 @@ export function Hero({ lang, onOpenRecruiterModal }: HeroProps) {
         <div className="grid items-end gap-6 sm:gap-8 border-b editorial-rule pb-7 sm:pb-9 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-9">
             <div className="flex flex-wrap items-center gap-2 mb-3 sm:mb-3.5 reveal reveal--1">
+              {recipientBadge && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span>
+                    {lang === "pl"
+                      ? `🎯 Przygotowano dla: ${recipientBadge}`
+                      : `🎯 Prepared for: ${recipientBadge}`}
+                  </span>
+                </div>
+              )}
               <a
                 href="#vectors"
                 className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full text-xs font-mono font-medium bg-[#c4a160]/10 hover:bg-[#c4a160]/15 active:scale-[0.98] text-[#eeece5] border border-[#c4a160]/25 transition-all group cursor-pointer min-h-[36px]"

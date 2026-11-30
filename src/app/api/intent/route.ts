@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { readJsonData, writeJsonData } from "@/lib/server-storage";
-import type { IntentEventType, IntentEventPayload } from "@/lib/intent-tracker";
+import { formatIsoTimestamp, formatDateOnly, parseTelemetryTimestamp } from "@/lib/date-formatter";
+import type { IntentEventType } from "@/lib/intent-tracker";
+import { getStoredJourneys, saveStoredJourneys, type VisitorJourney } from "@/app/api/visitors/route";
+import { resolveClientLocationAsync } from "@/lib/geo-resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +17,28 @@ export interface IntentRecord {
   referrer: string;
   isAdminDevice: boolean;
   country: string;
+  sessionId?: string;
+  targetLinkId?: string;
+  targetSlug?: string;
+  targetLabel?: string;
+  portfolioVersion?: string;
+}
+
+export interface IntentEventRequest {
+  action?: string;
+  id?: string;
+  events?: IntentRecord[];
+  type?: IntentEventType;
+  label?: string;
+  details?: string;
+  path?: string;
+  referrer?: string;
+  isAdminDevice?: boolean;
+  sessionId?: string;
+  targetLinkId?: string;
+  targetSlug?: string;
+  targetLabel?: string;
+  portfolioVersion?: string;
 }
 
 // Initial store - empty for clean production start
@@ -32,11 +57,11 @@ function getStoredIntent(): IntentRecord[] {
         const parts = r.id.split("-");
         const ts = parseInt(parts[1], 36);
         if (!isNaN(ts) && ts > 1500000000000 && ts < 3000000000000) {
-          datePart = new Date(ts).toLocaleDateString("sv-SE");
+          datePart = formatDateOnly(new Date(ts));
         }
       }
       if (!datePart) {
-        datePart = new Date().toLocaleDateString("sv-SE");
+        datePart = formatDateOnly(new Date());
       }
       r.timestamp = `${datePart} ${r.timestamp}`;
       hasRepairs = true;
@@ -54,9 +79,19 @@ function saveStoredIntent(records: IntentRecord[]): void {
   writeJsonData(STORAGE_FILE, records);
 }
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<NextResponse> {
   try {
-    const body = await req.json();
+    let body: IntentEventRequest;
+    try {
+      body = (await req.json()) as IntentEventRequest;
+    } catch {
+      try {
+        const rawText = await req.text();
+        body = JSON.parse(rawText) as IntentEventRequest;
+      } catch {
+        return NextResponse.json({ success: false, error: "Invalid JSON payload" }, { status: 400 });
+      }
+    }
 
     // 1. Delete intent event
     if (body.action === "delete_event") {
@@ -98,29 +133,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, events: body.events });
     }
 
-    const payload = body as IntentEventPayload;
-    const acceptLanguage = req.headers.get("accept-language") || "";
-
-    let country = "Poland 🇵🇱";
-    if (acceptLanguage.toLowerCase().includes("de")) country = "Germany 🇩🇪";
-    else if (acceptLanguage.toLowerCase().includes("uk") || acceptLanguage.toLowerCase().includes("ua")) country = "Ukraine 🇺🇦";
-    else if (acceptLanguage.toLowerCase().includes("en-us")) country = "United States 🇺🇸";
-    else if (acceptLanguage.toLowerCase().includes("en")) country = "Global (EN) 🌐";
+    const location = await resolveClientLocationAsync(req);
+    const country = location.country;
 
     const now = new Date();
-    const dateStr = now.toLocaleDateString("sv-SE");
-    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const fullDateTime = formatIsoTimestamp(now);
 
     const newRecord: IntentRecord = {
       id: `int-${Date.now().toString(36)}`,
-      timestamp: `${dateStr} ${timeStr}`,
-      type: payload.type,
-      label: payload.label,
-      details: payload.details,
-      path: payload.path || "/",
-      referrer: payload.referrer && payload.referrer.length > 0 ? payload.referrer : "Direct",
-      isAdminDevice: Boolean(payload.isAdminDevice),
+      timestamp: fullDateTime,
+      type: body.type || "offer_clicked",
+      label: body.label || "Action",
+      details: body.details,
+      path: body.path || "/",
+      referrer: body.referrer && body.referrer.length > 0 ? body.referrer : "Direct",
+      isAdminDevice: Boolean(body.isAdminDevice),
       country,
+      sessionId: body.sessionId,
+      targetLinkId: body.targetLinkId || undefined,
+      targetSlug: body.targetSlug || undefined,
+      targetLabel: body.targetLabel || undefined,
+      portfolioVersion: body.portfolioVersion || undefined,
     };
 
     const records = getStoredIntent();
@@ -132,6 +165,36 @@ export async function POST(req: Request) {
 
     saveStoredIntent(records);
 
+    // Atomically link conversion to active visitor journey if sessionId exists
+    if (body.sessionId) {
+      try {
+        const journeys = getStoredJourneys();
+        const existing = journeys.find((j) => j.id === body.sessionId);
+        if (existing) {
+          existing.converted = true;
+          existing.lastActiveAt = fullDateTime;
+          if (body.targetLinkId && !existing.targetLinkId) existing.targetLinkId = body.targetLinkId;
+          if (body.targetSlug && !existing.targetSlug) existing.targetSlug = body.targetSlug;
+          if (body.targetLabel && !existing.targetLabel) existing.targetLabel = body.targetLabel;
+          if (body.portfolioVersion && !existing.portfolioVersion) existing.portfolioVersion = body.portfolioVersion;
+          if (Array.isArray(existing.steps)) {
+            existing.steps.push({
+              path: body.path || existing.currentPath,
+              timestamp: fullDateTime,
+              durationSec: 1,
+              action: `⚡ ${body.label || "Дія"}`,
+            });
+            if (existing.steps.length > 100) {
+              existing.steps.shift();
+            }
+          }
+          saveStoredJourneys(journeys);
+        }
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+
     return NextResponse.json({ success: true, recordId: newRecord.id });
   } catch (err: unknown) {
     const error = err as Error;
@@ -139,7 +202,7 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET(req: Request) {
+export async function GET(req: Request): Promise<NextResponse> {
   const { searchParams } = new URL(req.url);
   const filter = searchParams.get("filter") || "all";
   const search = (searchParams.get("q") || "").toLowerCase().trim();
@@ -161,6 +224,13 @@ export async function GET(req: Request) {
   } else if (filter === "cv") {
     records = records.filter((r) => r.type === "cv_download");
   }
+
+  // Sort descending by activity timestamp
+  records.sort((a, b) => {
+    const timeA = parseTelemetryTimestamp(a.timestamp);
+    const timeB = parseTelemetryTimestamp(b.timestamp);
+    return timeB - timeA;
+  });
 
   // Keyword search
   if (search) {
@@ -187,7 +257,7 @@ export async function GET(req: Request) {
   const fitMatcherUses = allRecords.filter((r) => r.type === "fit_matcher_used").length;
 
   // Funnel calculations linked to real stored sessions
-  const storedJourneys = readJsonData<unknown[]>("visitors-journeys.json", []);
+  const storedJourneys = readJsonData<VisitorJourney[]>("visitors-journeys.json", []);
   const journeysCount = Array.isArray(storedJourneys) ? storedJourneys.length : 0;
   const totalIntentActions = allRecords.length;
   const impressions = Math.max(journeysCount, totalIntentActions);

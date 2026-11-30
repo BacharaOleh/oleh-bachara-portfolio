@@ -180,6 +180,7 @@ export function MesCanvasVisualizer({ lang }: MesCanvasVisualizerProps) {
   // Oscillate live numbers
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       setStations((prev) =>
         prev.map((st) => {
           if (st.status !== "RUNNING") return st;

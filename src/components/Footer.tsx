@@ -46,7 +46,7 @@ export function Footer() {
             <div>
               <div className="font-medium text-[#eeece5] text-sm">Roman Deyneko</div>
               <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[#777168]">
-                Lead Hardware & Full-Stack Architect
+                Controls &amp; Automation Engineer · IMS &amp; SCADA Architect
               </div>
             </div>
           </div>

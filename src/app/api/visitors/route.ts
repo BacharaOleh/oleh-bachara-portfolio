@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { readJsonData, writeJsonData } from "@/lib/server-storage";
+import { formatIsoTimestamp, formatDateOnly, parseTelemetryTimestamp } from "@/lib/date-formatter";
+import { resolveClientLocationAsync, backfillGeoForJourneys } from "@/lib/geo-resolver";
+import { KNOWN_COUNTRY_FLAGS, isPrivateOrLocalIp, type NetworkClassification } from "@/lib/geo-contract";
 import type {
   HardwareTelemetry,
   NetworkTelemetry,
@@ -32,6 +35,12 @@ export interface VisitorJourney {
   countryCode?: string;
   city?: string;
   region?: string;
+  postal?: string;
+  latitude?: number;
+  longitude?: number;
+  isp?: string;
+  org?: string;
+  networkType?: NetworkClassification;
   timezone?: string;
   timezoneOffset?: string;
   deviceType: "desktop" | "mobile" | "tablet";
@@ -48,47 +57,51 @@ export interface VisitorJourney {
     rule: string;
     timestamp: string;
   };
+  targetLinkId?: string;
+  targetSlug?: string;
+  targetLabel?: string;
+  portfolioVersion?: string;
   steps: JourneyStep[];
   converted: boolean;
 }
 
-const COUNTRY_NAMES: Record<string, string> = {
-  PL: "Poland 🇵🇱",
-  UA: "Ukraine 🇺🇦",
-  DE: "Germany 🇩🇪",
-  US: "United States 🇺🇸",
-  GB: "United Kingdom 🇬🇧",
-  NL: "Netherlands 🇳🇱",
-  FR: "France 🇫🇷",
-  CZ: "Czech Republic 🇨🇿",
-  SE: "Sweden 🇸🇪",
-  CH: "Switzerland 🇨🇭",
-  CA: "Canada 🇨🇦",
-  ES: "Spain 🇪🇸",
-  IT: "Italy 🇮🇹",
-  AT: "Austria 🇦🇹",
-  NO: "Norway 🇳🇴",
-  DK: "Denmark 🇩🇰",
-  FI: "Finland 🇫🇮",
-  IE: "Ireland 🇮🇪",
-  BE: "Belgium 🇧🇪",
-  IL: "Israel 🇮🇱",
-  JP: "Japan 🇯🇵",
-  KR: "South Korea 🇰🇷",
-  SG: "Singapore 🇸🇬",
-  EE: "Estonia 🇪🇪",
-  LV: "Latvia 🇱🇻",
-  LT: "Lithuania 🇱🇹",
-  RO: "Romania 🇷🇴",
-  SK: "Slovakia 🇸🇰",
-};
+export interface VisitorTrackingPayload {
+  action?: string;
+  id?: string;
+  sessionId?: string;
+  visitorId?: string;
+  visitCount?: number;
+  isAdmin?: boolean;
+  isAdminDevice?: boolean;
+  durationSec?: number;
+  isHeartbeat?: boolean;
+  path?: string;
+  referrer?: string;
+  journeys?: VisitorJourney[];
+  redirectTriggered?: {
+    from: string;
+    to: string;
+    rule: string;
+    timestamp: string;
+  };
+  hardware?: HardwareTelemetry;
+  network?: NetworkTelemetry;
+  system?: SystemTelemetry;
+  marketing?: MarketingTelemetry;
+  targetLinkId?: string;
+  targetSlug?: string;
+  targetLabel?: string;
+  portfolioVersion?: string;
+}
+
+export const COUNTRY_NAMES: Record<string, string> = KNOWN_COUNTRY_FLAGS;
 
 // Initial store - empty for clean production start
 const SEED_JOURNEYS: VisitorJourney[] = [];
 
 const STORAGE_FILE = "visitors-journeys.json";
 
-function getStoredJourneys(): VisitorJourney[] {
+export function getStoredJourneys(): VisitorJourney[] {
   const journeys = readJsonData<VisitorJourney[]>(STORAGE_FILE, SEED_JOURNEYS);
   let hasRepairs = false;
 
@@ -99,29 +112,55 @@ function getStoredJourneys(): VisitorJourney[] {
         const parts = j.id.split("-");
         const ts = parseInt(parts[1], 36);
         if (!isNaN(ts) && ts > 1500000000000 && ts < 3000000000000) {
-          datePart = new Date(ts).toLocaleDateString("sv-SE");
+          datePart = formatDateOnly(new Date(ts));
         }
       }
       if (!datePart) {
-        datePart = new Date().toLocaleDateString("sv-SE");
+        datePart = formatDateOnly(new Date());
       }
       j.startedAt = `${datePart} ${j.startedAt}`;
       hasRepairs = true;
     }
 
     if (j.lastActiveAt && !j.lastActiveAt.includes("-") && !j.lastActiveAt.includes(".")) {
-      const datePart = (j.startedAt ? j.startedAt.split(" ")[0] : "") || new Date().toLocaleDateString("sv-SE");
+      const datePart = (j.startedAt ? j.startedAt.split(" ")[0] : "") || formatDateOnly(new Date());
       j.lastActiveAt = `${datePart} ${j.lastActiveAt}`;
       hasRepairs = true;
     }
 
     if (Array.isArray(j.steps)) {
-      const fallbackDate = (j.startedAt ? j.startedAt.split(" ")[0] : "") || new Date().toLocaleDateString("sv-SE");
+      const fallbackDate = (j.startedAt ? j.startedAt.split(" ")[0] : "") || formatDateOnly(new Date());
       for (const step of j.steps) {
         if (step.timestamp && !step.timestamp.includes("-") && !step.timestamp.includes(".")) {
           step.timestamp = `${fallbackDate} ${step.timestamp}`;
           hasRepairs = true;
         }
+      }
+    }
+
+    // Auto-heal totalDurationSec if steps sum exceeds totalDurationSec
+    if (Array.isArray(j.steps) && j.steps.length > 0) {
+      const stepDurationSum = j.steps.reduce((acc, step) => acc + (Number(step.durationSec) || 0), 0);
+      if (stepDurationSum > (j.totalDurationSec || 0)) {
+        j.totalDurationSec = stepDurationSum;
+        hasRepairs = true;
+      }
+    }
+
+    // Auto-heal totalDurationSec if elapsed time between startedAt and lastActiveAt is larger
+    if (j.startedAt && j.lastActiveAt && j.startedAt !== j.lastActiveAt) {
+      try {
+        const startTs = parseTelemetryTimestamp(j.startedAt);
+        const lastTs = parseTelemetryTimestamp(j.lastActiveAt);
+        if (startTs > 0 && lastTs > 0 && lastTs > startTs) {
+          const elapsedSec = Math.round((lastTs - startTs) / 1000);
+          if (elapsedSec > (j.totalDurationSec || 0) && elapsedSec <= 86400) {
+            j.totalDurationSec = elapsedSec;
+            hasRepairs = true;
+          }
+        }
+      } catch {
+        // Safe fallback
       }
     }
   }
@@ -133,80 +172,23 @@ function getStoredJourneys(): VisitorJourney[] {
   return journeys;
 }
 
-function saveStoredJourneys(journeys: VisitorJourney[]): void {
+export function saveStoredJourneys(journeys: VisitorJourney[]): void {
   writeJsonData(STORAGE_FILE, journeys);
 }
 
-function resolveClientLocation(
-  req: Request,
-  systemTimezone?: string,
-  acceptLanguage?: string
-): {
-  ip: string;
-  country: string;
-  countryCode: string;
-  city: string;
-  region: string;
-} {
-  // 1. IP Extraction
-  const cfIp = req.headers.get("cf-connecting-ip");
-  const realIp = req.headers.get("x-real-ip");
-  const forwarded = req.headers.get("x-forwarded-for");
-  const vercelForwarded = req.headers.get("x-vercel-forwarded-for");
-
-  const ip =
-    cfIp ||
-    (forwarded ? forwarded.split(",")[0].trim() : vercelForwarded?.split(",")[0].trim()) ||
-    realIp ||
-    "127.0.0.1";
-
-  // 2. Vercel & Cloudflare Edge Headers
-  const headerCountry = (
-    req.headers.get("x-vercel-ip-country") ||
-    req.headers.get("cf-ipcountry") ||
-    ""
-  ).toUpperCase();
-  const headerCity =
-    req.headers.get("x-vercel-ip-city") || req.headers.get("cf-ipcity") || "";
-  const headerRegion =
-    req.headers.get("x-vercel-ip-country-region") || req.headers.get("cf-region") || "";
-
-  if (headerCountry && COUNTRY_NAMES[headerCountry]) {
-    return {
-      ip,
-      country: COUNTRY_NAMES[headerCountry],
-      countryCode: headerCountry,
-      city: headerCity ? decodeURIComponent(headerCity) : "Unknown City",
-      region: headerRegion ? decodeURIComponent(headerRegion) : "",
-    };
-  }
-
-  // 3. Heuristics fallback (Timezone & Language)
-  const tz = (systemTimezone || "").toLowerCase();
-  const lang = (acceptLanguage || "").toLowerCase();
-
-  if (tz.includes("warsaw") || lang.startsWith("pl")) {
-    return { ip, country: "Poland 🇵🇱", countryCode: "PL", city: "Warsaw / Poland", region: "Mazovia" };
-  }
-  if (tz.includes("kyiv") || lang.startsWith("uk")) {
-    return { ip, country: "Ukraine 🇺🇦", countryCode: "UA", city: "Kyiv", region: "Kyiv City" };
-  }
-  if (tz.includes("berlin") || lang.startsWith("de")) {
-    return { ip, country: "Germany 🇩🇪", countryCode: "DE", city: "Berlin / Germany", region: "Berlin" };
-  }
-  if (tz.includes("london") || lang.includes("en-gb")) {
-    return { ip, country: "United Kingdom 🇬🇧", countryCode: "GB", city: "London", region: "England" };
-  }
-  if (tz.includes("new_york") || tz.includes("los_angeles") || lang.includes("en-us")) {
-    return { ip, country: "United States 🇺🇸", countryCode: "US", city: "United States", region: "" };
-  }
-
-  return { ip, country: "Global (EN) 🌐", countryCode: "GLOBAL", city: "Unknown City", region: "" };
-}
-
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<NextResponse> {
   try {
-    const body = await req.json();
+    let body: VisitorTrackingPayload;
+    try {
+      body = (await req.json()) as VisitorTrackingPayload;
+    } catch {
+      try {
+        const rawText = await req.text();
+        body = JSON.parse(rawText) as VisitorTrackingPayload;
+      } catch {
+        return NextResponse.json({ success: false, error: "Invalid JSON payload" }, { status: 400 });
+      }
+    }
 
     // 1. Delete single journey action
     if (body.action === "delete_journey") {
@@ -262,6 +244,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, journeys: body.journeys });
     }
 
+    // 6. Backfill and enrich all existing sessions with IP geolocation
+    if (body.action === "backfill_geo" || body.action === "enrich_all_geo") {
+      const journeys = getStoredJourneys();
+      const result = await backfillGeoForJourneys(journeys);
+      if (result.updatedCount > 0) {
+        saveStoredJourneys(journeys);
+      }
+      return NextResponse.json({
+        success: true,
+        updatedCount: result.updatedCount,
+        totalChecked: journeys.length,
+        journeys,
+      });
+    }
+
     const {
       sessionId,
       visitorId,
@@ -270,22 +267,29 @@ export async function POST(req: Request) {
       referrer,
       isAdminDevice,
       durationSec,
+      isHeartbeat,
       action,
       redirectTriggered,
       hardware,
       network,
       system,
       marketing,
+      targetLinkId,
+      targetSlug,
+      targetLabel,
+      portfolioVersion,
     } = body;
 
     const acceptLanguage = req.headers.get("accept-language") || "";
-    const location = resolveClientLocation(req, system?.timezone, acceptLanguage);
+    const location = await resolveClientLocationAsync(req, system?.timezone, acceptLanguage);
 
     const now = new Date();
-    const dateStr = now.toLocaleDateString("sv-SE"); // YYYY-MM-DD
-    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const fullDateTime = `${dateStr} ${timeStr}`;
-    const stepDuration = Number(durationSec) || 5;
+    const fullDateTime = formatIsoTimestamp(now);
+    const dateStr = fullDateTime.split(" ")[0];
+    const stepDuration =
+      typeof durationSec === "number" && !isNaN(durationSec) && durationSec >= 0
+        ? durationSec
+        : 2;
 
     // Look for existing session in persistent storage
     const journeys = getStoredJourneys();
@@ -305,7 +309,7 @@ export async function POST(req: Request) {
           const parts = existing.id.split("-");
           const ts = parseInt(parts[1], 36);
           if (!isNaN(ts) && ts > 1500000000000 && ts < 3000000000000) {
-            datePart = new Date(ts).toLocaleDateString("sv-SE");
+            datePart = formatDateOnly(new Date(ts));
           }
         }
         if (!datePart) datePart = dateStr;
@@ -317,15 +321,44 @@ export async function POST(req: Request) {
         existing.isAdminDevice = isAdminDevice;
       }
 
+      // Enrich location details if new accurate data became available
+      if ((!existing.city || existing.city === "Unknown City") && location.city && location.city !== "Unknown City") {
+        existing.city = location.city;
+        existing.country = location.country;
+        existing.countryCode = location.countryCode;
+        existing.region = location.region || existing.region;
+      }
+      if (!existing.isp && location.isp) existing.isp = location.isp;
+      if (!existing.org && location.org) existing.org = location.org;
+      if (!existing.postal && location.postal) existing.postal = location.postal;
+      if (existing.latitude === undefined && location.latitude !== undefined) {
+        existing.latitude = location.latitude;
+        existing.longitude = location.longitude;
+      }
+      if (!existing.networkType && location.networkType) existing.networkType = location.networkType;
+      if (!existing.timezone && location.timezone) {
+        existing.timezone = location.timezone;
+      }
+
       // Update telemetry if newer data received
       if (hardware) existing.hardware = hardware;
       if (network) existing.network = network;
-      if (system) existing.system = system;
+      if (system) {
+        existing.system = system;
+        if (system.timezone && (existing.timezone === "UTC" || !existing.timezone)) {
+          existing.timezone = system.timezone;
+          existing.timezoneOffset = system.timezoneOffset || existing.timezoneOffset;
+        }
+      }
       if (marketing) existing.marketing = marketing;
 
       if (redirectTriggered) {
         existing.redirectTriggered = redirectTriggered;
       }
+      if (targetLinkId) existing.targetLinkId = targetLinkId;
+      if (targetSlug) existing.targetSlug = targetSlug;
+      if (targetLabel) existing.targetLabel = targetLabel;
+      if (portfolioVersion) existing.portfolioVersion = portfolioVersion;
 
       if (
         action &&
@@ -333,20 +366,48 @@ export async function POST(req: Request) {
           action.includes("Contact") ||
           action.includes("Telegram") ||
           action.includes("Form") ||
-          action.includes("Fit Matcher"))
+          action.includes("Fit Matcher") ||
+          action.includes("Скопійовано"))
       ) {
         existing.converted = true;
       }
 
-      existing.steps.push({
-        path: path || existing.currentPath,
-        timestamp: fullDateTime,
-        durationSec: stepDuration,
-        action: action || "Перегляд сторінки",
-      });
+      if (isHeartbeat) {
+        // Accumulate duration on the active step rather than flooding steps history
+        if (existing.steps && existing.steps.length > 0) {
+          const lastStep = existing.steps[existing.steps.length - 1];
+          lastStep.durationSec = (lastStep.durationSec || 0) + stepDuration;
+          lastStep.timestamp = fullDateTime;
+          if (action && !lastStep.action?.includes("⚡")) {
+            lastStep.action = action;
+          }
+        } else {
+          existing.steps = [
+            {
+              path: path || existing.currentPath,
+              timestamp: fullDateTime,
+              durationSec: stepDuration,
+              action: action || "Активність на сайті",
+            },
+          ];
+        }
+      } else {
+        // Attribute elapsed transition duration to the step the visitor just left
+        if (existing.steps && existing.steps.length > 0) {
+          const lastStep = existing.steps[existing.steps.length - 1];
+          lastStep.durationSec = (lastStep.durationSec || 0) + stepDuration;
+        }
 
-      if (existing.steps.length > 100) {
-        existing.steps.shift();
+        existing.steps.push({
+          path: path || existing.currentPath,
+          timestamp: fullDateTime,
+          durationSec: 2,
+          action: action || "Перегляд сторінки",
+        });
+
+        if (existing.steps.length > 100) {
+          existing.steps.shift();
+        }
       }
 
       saveStoredJourneys(journeys);
@@ -383,8 +444,14 @@ export async function POST(req: Request) {
       countryCode: location.countryCode,
       city: location.city,
       region: location.region,
-      timezone: system?.timezone || "UTC",
-      timezoneOffset: system?.timezoneOffset || "UTC+0",
+      postal: location.postal,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      isp: location.isp,
+      org: location.org,
+      networkType: location.networkType,
+      timezone: location.timezone || system?.timezone || "Europe/Warsaw",
+      timezoneOffset: system?.timezoneOffset || "UTC+2",
       deviceType,
       browser: system?.browser || "Browser",
       os: system?.os || "Other",
@@ -394,9 +461,16 @@ export async function POST(req: Request) {
       system,
       marketing,
       redirectTriggered: redirectTriggered || undefined,
+      targetLinkId: targetLinkId || undefined,
+      targetSlug: targetSlug || undefined,
+      targetLabel: targetLabel || undefined,
+      portfolioVersion: portfolioVersion || undefined,
       converted: Boolean(
         action &&
-          (action.includes("CV") || action.includes("Contact") || action.includes("Telegram"))
+          (action.includes("CV") ||
+            action.includes("Contact") ||
+            action.includes("Telegram") ||
+            action.includes("Скопійовано"))
       ),
       steps: [
         {
@@ -423,17 +497,34 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET(req: Request) {
+export async function GET(req: Request): Promise<NextResponse> {
   const { searchParams } = new URL(req.url);
   const filter = searchParams.get("filter") || "all";
   const search = (searchParams.get("q") || "").toLowerCase().trim();
 
   const allJourneys = getStoredJourneys();
+
+  // Automatic non-blocking self-healing: if any stored public sessions lack ISP or accurate city, enrich in background
+  const hasUnenrichedPublicSessions = allJourneys.some(
+    (j) => j.ip && !isPrivateOrLocalIp(j.ip) && (!j.isp || !j.city || j.city === "Unknown City" || j.city.includes(" / "))
+  );
+  if (hasUnenrichedPublicSessions) {
+    backfillGeoForJourneys(allJourneys)
+      .then((res) => {
+        if (res.updatedCount > 0) {
+          saveStoredJourneys(allJourneys);
+        }
+      })
+      .catch(() => {});
+  }
+
   let results = [...allJourneys];
 
   // Filtering
   if (filter === "external") {
     results = results.filter((item) => !item.isAdminDevice);
+  } else if (filter === "corporate") {
+    results = results.filter((item) => item.networkType === "corporate" && !item.isAdminDevice);
   } else if (filter === "admin") {
     results = results.filter((item) => item.isAdminDevice);
   } else if (filter === "redirected") {
@@ -456,6 +547,9 @@ export async function GET(req: Request) {
       const matchIp = (j.ip || "").toLowerCase().includes(search);
       const matchCountry = (j.country || "").toLowerCase().includes(search);
       const matchCity = (j.city || "").toLowerCase().includes(search);
+      const matchIsp = (j.isp || "").toLowerCase().includes(search);
+      const matchOrg = (j.org || "").toLowerCase().includes(search);
+      const matchNetworkType = (j.networkType || "").toLowerCase().includes(search);
       const matchPath = (j.currentPath || j.entryPath || "").toLowerCase().includes(search);
       const matchOs = (j.system?.os || j.os || "").toLowerCase().includes(search);
       const matchBrowser = (j.system?.browser || j.browser || "").toLowerCase().includes(search);
@@ -471,6 +565,9 @@ export async function GET(req: Request) {
         matchIp ||
         matchCountry ||
         matchCity ||
+        matchIsp ||
+        matchOrg ||
+        matchNetworkType ||
         matchPath ||
         matchOs ||
         matchBrowser ||
@@ -483,8 +580,16 @@ export async function GET(req: Request) {
     });
   }
 
+  // Sort descending by latest active time so freshest sessions appear first
+  results.sort((a, b) => {
+    const timeA = parseTelemetryTimestamp(a.lastActiveAt || a.startedAt);
+    const timeB = parseTelemetryTimestamp(b.lastActiveAt || b.startedAt);
+    return timeB - timeA;
+  });
+
   // Statistics calculation on all stored journeys
   const externalCount = allJourneys.filter((item) => !item.isAdminDevice).length;
+  const corporateCount = allJourneys.filter((item) => item.networkType === "corporate" && !item.isAdminDevice).length;
   const adminCount = allJourneys.filter((item) => item.isAdminDevice).length;
   const redirectedCount = allJourneys.filter((item) => Boolean(item.redirectTriggered)).length;
   const convertedCount = allJourneys.filter((item) => item.converted).length;
@@ -527,6 +632,7 @@ export async function GET(req: Request) {
     stats: {
       total: allJourneys.length,
       external: externalCount,
+      corporate: corporateCount,
       admin: adminCount,
       redirected: redirectedCount,
       converted: convertedCount,

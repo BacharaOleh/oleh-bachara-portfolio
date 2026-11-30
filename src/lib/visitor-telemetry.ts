@@ -58,6 +58,8 @@ export interface MarketingTelemetry {
   pageLoadTimeMs: number | null;
 }
 
+import type { TargetAttribution } from "@/lib/target-versioning-contract";
+
 export interface ClientTelemetryPayload {
   visitorId: string;
   sessionId: string;
@@ -68,6 +70,7 @@ export interface ClientTelemetryPayload {
   network: NetworkTelemetry;
   system: SystemTelemetry;
   marketing: MarketingTelemetry;
+  targetAttribution?: TargetAttribution;
 }
 
 // In-memory fallback if cookies or Web Storage are blocked by private mode or strict security policies
@@ -93,11 +96,14 @@ function safeSetStorage(type: "local" | "session", key: string, value: string): 
   }
 }
 
+let cachedGpuInfo: { gpuVendor: string; gpuRenderer: string } | null = null;
+
 /**
  * Extracts GPU vendor and unmasked renderer string via WebGL debug info silently.
- * Never displays anything on screen and does not request any permission.
+ * Cached after first read and immediately releases the WebGL context.
  */
 function getGpuInfo(): { gpuVendor: string; gpuRenderer: string } {
+  if (cachedGpuInfo) return cachedGpuInfo;
   if (typeof window === "undefined" || typeof document === "undefined") {
     return { gpuVendor: "Unknown", gpuRenderer: "Unknown" };
   }
@@ -109,23 +115,27 @@ function getGpuInfo(): { gpuVendor: string; gpuRenderer: string } {
       (canvas.getContext("experimental-webgl") as WebGLRenderingContext | null);
 
     if (!gl) {
-      return { gpuVendor: "Unavailable", gpuRenderer: "Unavailable" };
+      cachedGpuInfo = { gpuVendor: "Unavailable", gpuRenderer: "Unavailable" };
+      return cachedGpuInfo;
     }
 
     const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
     if (!debugInfo) {
-      return {
+      cachedGpuInfo = {
         gpuVendor: gl.getParameter(gl.VENDOR) || "Generic Vendor",
         gpuRenderer: gl.getParameter(gl.RENDERER) || "Generic WebGL",
       };
+    } else {
+      const vendor = (gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) as string) || "Unknown";
+      const renderer = (gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) as string) || "Unknown";
+      cachedGpuInfo = { gpuVendor: vendor, gpuRenderer: renderer };
     }
 
-    const vendor = (gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) as string) || "Unknown";
-    const renderer = (gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) as string) || "Unknown";
-
-    return { gpuVendor: vendor, gpuRenderer: renderer };
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return cachedGpuInfo;
   } catch {
-    return { gpuVendor: "Unknown", gpuRenderer: "Unknown" };
+    cachedGpuInfo = { gpuVendor: "Unknown", gpuRenderer: "Unknown" };
+    return cachedGpuInfo;
   }
 }
 
@@ -230,6 +240,27 @@ function cleanReferrerDomain(referrer: string): string {
 }
 
 /**
+ * Ensures visitor and session identifiers are generated and persisted synchronously.
+ * Bridges session_uuid and visitor_session_id to prevent key mismatch across modules.
+ */
+export function ensureVisitorIdentifiers(): { sessionId: string; visitorId: string } {
+  let visitorId = safeGetStorage("local", "visitor_uuid");
+  if (!visitorId) {
+    visitorId = `vis-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    safeSetStorage("local", "visitor_uuid", visitorId);
+  }
+
+  let sessionId = safeGetStorage("session", "session_uuid") || safeGetStorage("session", "visitor_session_id");
+  if (!sessionId) {
+    sessionId = `sess-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+  safeSetStorage("session", "session_uuid", sessionId);
+  safeSetStorage("session", "visitor_session_id", sessionId);
+
+  return { sessionId, visitorId };
+}
+
+/**
  * Gathers complete, rich client telemetry safely and non-intrusively.
  * Zero user prompts, zero modal popups, zero UI lag.
  */
@@ -239,17 +270,7 @@ export async function collectClientTelemetry(currentPath: string): Promise<Clien
   }
 
   // 1. Visitor Identity & Session Tracking (Safe storage)
-  let visitorId = safeGetStorage("local", "visitor_uuid");
-  if (!visitorId) {
-    visitorId = `vis-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    safeSetStorage("local", "visitor_uuid", visitorId);
-  }
-
-  let sessionId = safeGetStorage("session", "session_uuid");
-  if (!sessionId) {
-    sessionId = `sess-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    safeSetStorage("session", "session_uuid", sessionId);
-  }
+  const { sessionId, visitorId } = ensureVisitorIdentifiers();
 
   let firstSeenAt = safeGetStorage("local", "visitor_first_seen");
   if (!firstSeenAt) {
@@ -424,6 +445,8 @@ export async function collectClientTelemetry(currentPath: string): Promise<Clien
     pageLoadTimeMs,
   };
 
+  const targetAttribution = getActiveTargetAttribution() || undefined;
+
   return {
     visitorId,
     sessionId,
@@ -434,5 +457,30 @@ export async function collectClientTelemetry(currentPath: string): Promise<Clien
     network,
     system,
     marketing,
+    targetAttribution,
   };
+}
+
+const TARGET_ATTR_KEY = "portfolio_target_attribution";
+
+export function saveTargetAttribution(attr: TargetAttribution): void {
+  const serialized = JSON.stringify(attr);
+  safeSetStorage("session", TARGET_ATTR_KEY, serialized);
+  safeSetStorage("local", TARGET_ATTR_KEY, serialized);
+}
+
+export function getActiveTargetAttribution(): TargetAttribution | null {
+  const raw =
+    safeGetStorage("session", TARGET_ATTR_KEY) ||
+    safeGetStorage("local", TARGET_ATTR_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as TargetAttribution;
+    if (parsed && typeof parsed.targetSlug === "string") {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }

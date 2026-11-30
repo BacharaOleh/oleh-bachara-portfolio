@@ -25,6 +25,7 @@ import { trackIntent } from "@/lib/intent-tracker";
 interface ExpoFocusNavigatorProps {
   lang: Lang;
   onOpenRecruiterModal?: () => void;
+  defaultVectorId?: ExpoAlignment["id"];
 }
 
 const EXPO_ICONS: Record<string, React.ElementType> = {
@@ -118,9 +119,12 @@ const EXPO_THEMES: Record<
 export function ExpoFocusNavigator({
   lang,
   onOpenRecruiterModal,
+  defaultVectorId,
 }: ExpoFocusNavigatorProps) {
   const expos = EXPO_ALIGNMENTS[lang];
-  const [activeId, setActiveId] = useState<ExpoAlignment["id"]>("automation-plc");
+  const [activeId, setActiveId] = useState<ExpoAlignment["id"]>(
+    defaultVectorId || "automation-plc"
+  );
   const t = TRANSLATIONS[lang].expos;
 
   const currentExpo = expos.find((e) => e.id === activeId) || expos[0];

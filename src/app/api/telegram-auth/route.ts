@@ -1,14 +1,26 @@
 import { NextResponse } from "next/server";
 import { getOrInitSecurityConfig, generateSessionToken } from "@/app/api/admin-auth/route";
 
-function decodeJwtPayload(token: string) {
+interface TelegramJwtClaims {
+  sub?: string;
+  id?: string;
+  name?: string;
+  first_name?: string;
+  last_name?: string;
+  preferred_username?: string;
+  username?: string;
+  picture?: string;
+  photo_url?: string;
+}
+
+function decodeJwtPayload(token: string): TelegramJwtClaims | null {
   try {
     const parts = token.split(".");
     if (parts.length < 2) return null;
     const base64Url = parts[1];
     const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
     const jsonPayload = Buffer.from(base64, "base64").toString("utf-8");
-    return JSON.parse(jsonPayload);
+    return JSON.parse(jsonPayload) as TelegramJwtClaims;
   } catch {
     return null;
   }
@@ -16,9 +28,29 @@ function decodeJwtPayload(token: string) {
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const body = await request.json();
+    let body: {
+      code?: string;
+      redirect_uri?: string;
+      id?: string;
+      first_name?: string;
+      last_name?: string;
+      username?: string;
+      photo_url?: string;
+      auth_date?: number;
+      hash?: string;
+    };
+    try {
+      body = await request.json();
+    } catch {
+      try {
+        const rawText = await request.text();
+        body = JSON.parse(rawText);
+      } catch {
+        return NextResponse.json({ verified: false, error: "Invalid JSON payload" }, { status: 400 });
+      }
+    }
     const secConfig = getOrInitSecurityConfig();
     const adminSessionToken = generateSessionToken(secConfig.sessionSecret);
 

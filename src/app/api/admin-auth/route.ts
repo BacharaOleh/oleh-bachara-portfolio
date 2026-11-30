@@ -72,7 +72,7 @@ export function generateSessionToken(sessionSecret: string): string {
   return `${timestamp}.${signature}`;
 }
 
-function verifySessionToken(token: string, sessionSecret: string): boolean {
+export function verifySessionToken(token: string, sessionSecret: string): boolean {
   if (!token || !token.includes(".")) return false;
   const [timestamp, signature] = token.split(".");
   const expectedSig = crypto.createHmac("sha256", sessionSecret).update(timestamp).digest("hex");
@@ -104,14 +104,30 @@ function getClientIdentifier(req: Request): string {
   return "local-client";
 }
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<NextResponse> {
   try {
-    const body = await req.json();
+    let body: {
+      action?: string;
+      token?: string;
+      pin?: string;
+      currentPin?: string;
+      newPin?: string;
+    };
+    try {
+      body = await req.json();
+    } catch {
+      try {
+        const rawText = await req.text();
+        body = JSON.parse(rawText);
+      } catch {
+        return NextResponse.json({ success: false, error: "Invalid JSON payload" }, { status: 400 });
+      }
+    }
     const config = getOrInitSecurityConfig();
 
     // 1. Verify existing session
     if (body.action === "verify_session") {
-      const token = body.token;
+      const token = String(body.token || "");
       const isValid = verifySessionToken(token, config.sessionSecret);
       return NextResponse.json({ valid: isValid });
     }

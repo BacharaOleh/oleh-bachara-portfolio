@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readJsonData, writeJsonData } from "@/lib/server-storage";
+import { formatIsoTimestamp, formatDateOnly, parseTelemetryTimestamp } from "@/lib/date-formatter";
 
 export const dynamic = "force-dynamic";
 
@@ -29,11 +30,11 @@ export function getStoredInquiries(): Inquiry[] {
         const parts = inq.id.split("-");
         const ts = parseInt(parts[1], 36);
         if (!isNaN(ts) && ts > 1500000000000 && ts < 3000000000000) {
-          datePart = new Date(ts).toLocaleDateString("sv-SE");
+          datePart = formatDateOnly(new Date(ts));
         }
       }
       if (!datePart) {
-        datePart = new Date().toLocaleDateString("sv-SE");
+        datePart = formatDateOnly(new Date());
       }
       inq.date = `${datePart} ${inq.date}`;
       hasRepairs = true;
@@ -51,17 +52,46 @@ export function saveStoredInquiries(inquiries: Inquiry[]): void {
   writeJsonData(STORAGE_FILE, inquiries);
 }
 
-export async function GET() {
+export async function GET(): Promise<NextResponse> {
   const inquiries = getStoredInquiries();
+
+  // Sort descending by date so newest messages appear at the top
+  inquiries.sort((a, b) => {
+    const timeA = parseTelemetryTimestamp(a.date);
+    const timeB = parseTelemetryTimestamp(b.date);
+    return timeB - timeA;
+  });
+
   return NextResponse.json({
     success: true,
     inquiries,
   });
 }
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<NextResponse> {
   try {
-    const body = await req.json();
+    let body: {
+      action?: string;
+      id?: string;
+      status?: string;
+      inquiries?: Inquiry[];
+      name?: string;
+      email?: string;
+      message?: string;
+      projectType?: string;
+      date?: string;
+    };
+    try {
+      body = await req.json();
+    } catch {
+      try {
+        const rawText = await req.text();
+        body = JSON.parse(rawText);
+      } catch {
+        return NextResponse.json({ success: false, error: "Invalid JSON payload" }, { status: 400 });
+      }
+    }
+
     const inquiries = getStoredInquiries();
 
     if (body.action === "update_status") {
@@ -69,7 +99,7 @@ export async function POST(req: Request) {
       if (!id || typeof id !== "string") {
         return NextResponse.json({ success: false, error: "Missing inquiry ID" }, { status: 400 });
       }
-      if (!["new", "in_progress", "archived"].includes(status)) {
+      if (!["new", "in_progress", "archived"].includes(status || "")) {
         return NextResponse.json({ success: false, error: "Invalid status value" }, { status: 400 });
       }
       const updated = inquiries.map((item) =>
@@ -132,6 +162,10 @@ export async function POST(req: Request) {
 
       const validStatus: Inquiry["status"] =
         body.status === "in_progress" || body.status === "archived" ? body.status : "new";
+
+      const now = new Date();
+      const fullDateTime = formatIsoTimestamp(now);
+
       const newInquiry: Inquiry = {
         id: body.id || `inq-${Date.now().toString(36)}`,
         name,
@@ -140,10 +174,9 @@ export async function POST(req: Request) {
         message,
         status: validStatus,
         date:
-          body.date ||
-          new Date().toLocaleDateString("sv-SE") +
-            " " +
-            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          body.date && (body.date.includes("-") || body.date.includes("."))
+            ? body.date
+            : fullDateTime,
       };
       inquiries.unshift(newInquiry);
 

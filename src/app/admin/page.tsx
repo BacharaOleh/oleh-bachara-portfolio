@@ -44,35 +44,37 @@ import {
   Upload,
   Users,
   Globe,
-  Monitor,
-  Smartphone,
-  Tablet,
-  Laptop,
   Target,
   TrendingUp,
   FileDown,
   MousePointerClick,
   Split,
   Compass,
-  ChevronDown,
-  ChevronRight,
-  Route,
-  Battery,
-  BatteryCharging,
-  Wifi,
-  MapPin,
-  Maximize2,
-  Sun,
-  Moon,
   Clock,
+  Film,
 } from "lucide-react";
 import { PROJECTS, SOCIAL_LINKS, type Project } from "@/data/portfolio-data";
 import { TelegramAuthModal } from "@/components/TelegramAuthModal";
+import { AdminVideoManager } from "@/components/AdminVideoManager";
+import { AdminTargetingManager } from "@/components/AdminTargetingManager";
 import type { IntentEventType } from "@/lib/intent-tracker";
 import type { RedirectMode, RedirectConfig } from "@/app/api/redirect-rules/route";
 import type { VisitorJourney } from "@/app/api/visitors/route";
+import { formatTelemetryTimestamp, formatIsoTimestamp } from "@/lib/date-formatter";
+import {
+  AdminVisitorsView,
+  type JourneyFilterType,
+  type JourneyStats,
+  fetchJourneysApi,
+  deleteJourneyApi,
+  toggleSessionAdminApi,
+  clearAllJourneysApi,
+  backfillGeoApi,
+  setSessionAdminApi,
+  copyTextSafely,
+} from "@/features/admin-visitors";
 
-type AdminTab = "overview" | "intent" | "visitors" | "routing" | "projects" | "inquiries" | "telemetry" | "settings";
+type AdminTab = "overview" | "intent" | "visitors" | "targeting" | "routing" | "projects" | "videos" | "inquiries" | "telemetry" | "settings";
 
 interface NavItem {
   id: AdminTab;
@@ -101,6 +103,11 @@ interface IntentRecord {
   referrer: string;
   isAdminDevice: boolean;
   country: string;
+  sessionId?: string;
+  targetLinkId?: string;
+  targetSlug?: string;
+  targetLabel?: string;
+  portfolioVersion?: string;
 }
 
 interface IntentCounts {
@@ -148,43 +155,6 @@ function setAdminCookie(value: boolean): void {
   } else {
     document.cookie = "admin_device=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
   }
-}
-
-function formatTelemetryTimestamp(rawTimestamp?: string, fallbackId?: string): string {
-  if (!rawTimestamp || rawTimestamp === "—") return "—";
-
-  const trimmed = rawTimestamp.trim();
-
-  // Handle ISO string format (e.g. 2026-09-28T14:15:30.000Z)
-  if (trimmed.includes("T")) {
-    const parsed = new Date(trimmed);
-    if (!isNaN(parsed.getTime())) {
-      return `${parsed.toLocaleDateString("sv-SE")} ${parsed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    }
-  }
-
-  // If already formatted with year/month/day separator (e.g. "2026-09-28", "28.09.2026")
-  if (trimmed.includes("-") || trimmed.includes(".")) {
-    return trimmed;
-  }
-
-  // If it only contains time (e.g. "10:16 AM", "10:16")
-  let datePart = "";
-  if (fallbackId && fallbackId.includes("-")) {
-    const parts = fallbackId.split("-");
-    if (parts[1]) {
-      const ts = parseInt(parts[1], 36);
-      if (!isNaN(ts) && ts > 1500000000000 && ts < 3000000000000) {
-        datePart = new Date(ts).toLocaleDateString("sv-SE");
-      }
-    }
-  }
-
-  if (!datePart) {
-    datePart = new Date().toLocaleDateString("sv-SE");
-  }
-
-  return `${datePart} ${trimmed}`;
 }
 
 export default function AdminPage() {
@@ -242,25 +212,12 @@ export default function AdminPage() {
 
   // Visitors & Journeys State
   const [journeys, setJourneys] = useState<VisitorJourney[]>([]);
-  const [journeyFilter, setJourneyFilter] = useState<
-    "all" | "external" | "redirected" | "converted" | "admin" | "mobile" | "desktop" | "bots"
-  >("external");
+  const [journeyFilter, setJourneyFilter] = useState<JourneyFilterType>("external");
   const [journeySearch, setJourneySearch] = useState<string>("");
-  const [journeyStats, setJourneyStats] = useState<{
-    total: number;
-    external: number;
-    admin: number;
-    redirected: number;
-    converted: number;
-    mobile?: number;
-    desktop?: number;
-    bots?: number;
-    topCountries?: Array<{ country: string; count: number }>;
-    topBrowsers?: Array<{ browser: string; count: number }>;
-    topOs?: Array<{ os: string; count: number }>;
-  }>({
+  const [journeyStats, setJourneyStats] = useState<JourneyStats>({
     total: 0,
     external: 0,
+    corporate: 0,
     admin: 0,
     redirected: 0,
     converted: 0,
@@ -271,12 +228,8 @@ export default function AdminPage() {
     topBrowsers: [],
     topOs: [],
   });
-  const [expandedJourneys, setExpandedJourneys] = useState<Record<string, boolean>>({});
   const [isLoadingJourneys, setIsLoadingJourneys] = useState<boolean>(false);
-  const [isCurrentDeviceAdmin, setIsCurrentDeviceAdmin] = useState<boolean>(false);
-  const [copiedIp, setCopiedIp] = useState<string | null>(null);
-  const [copiedUa, setCopiedUa] = useState<string | null>(null);
-  const [visibleJourneysCount, setVisibleJourneysCount] = useState<number>(25);
+  const [isBackfillingGeo, setIsBackfillingGeo] = useState<boolean>(false);
 
   // Traffic Routing State
   const [redirectConfig, setRedirectConfig] = useState<RedirectConfig>({
@@ -365,9 +318,11 @@ export default function AdminPage() {
   }, [intentSearch]);
 
   useEffect(() => {
+    const journeyTimer = journeySearchTimer.current;
+    const intentTimer = intentSearchTimer.current;
     return () => {
-      if (journeySearchTimer.current) clearTimeout(journeySearchTimer.current);
-      if (intentSearchTimer.current) clearTimeout(intentSearchTimer.current);
+      if (journeyTimer) clearTimeout(journeyTimer);
+      if (intentTimer) clearTimeout(intentTimer);
     };
   }, []);
 
@@ -399,15 +354,11 @@ export default function AdminPage() {
       localStorage.setItem("is_admin_device", "true");
       localStorage.setItem("admin_device_registered_at", new Date().toISOString());
       setAdminCookie(true);
-      setIsCurrentDeviceAdmin(true);
 
-      const currentSessionId = sessionStorage.getItem("visitor_session_id");
+      const currentSessionId =
+        sessionStorage.getItem("session_uuid") || sessionStorage.getItem("visitor_session_id");
       if (currentSessionId) {
-        fetch("/api/visitors", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "set_session_admin", sessionId: currentSessionId, isAdmin: true }),
-        }).catch(() => {});
+        setSessionAdminApi(currentSessionId, true).catch(() => {});
       }
     } catch {
       // ignore
@@ -473,11 +424,6 @@ export default function AdminPage() {
         } else {
           setIsAuthenticated(false);
         }
-
-        const isAdmin =
-          localStorage.getItem("is_admin_device") === "true" ||
-          document.cookie.includes("admin_device=1");
-        setIsCurrentDeviceAdmin(isAdmin);
 
         const savedInquiries = localStorage.getItem("admin_inquiries");
         if (savedInquiries) {
@@ -601,9 +547,7 @@ export default function AdminPage() {
     setPinInput("");
     setAuthError("");
     setBackupRestoreMessage(null);
-    setVisibleJourneysCount(25);
     setSelectedInquiry(null);
-    setExpandedJourneys({});
     setProjectSearch("");
     setInquirySearch("");
   };
@@ -620,59 +564,11 @@ export default function AdminPage() {
     setIsTelegramModalOpen(false);
   };
 
-  const handleToggleAdminDevice = () => {
-    const current =
-      localStorage.getItem("is_admin_device") === "true" ||
-      document.cookie.includes("admin_device=1");
-
-    const newAdminState = !current;
-    if (current) {
-      localStorage.removeItem("is_admin_device");
-      setAdminCookie(false);
-      setIsCurrentDeviceAdmin(false);
-      try {
-        sessionStorage.removeItem("guest_redirect_done");
-      } catch {
-        // ignore
-      }
-    } else {
-      localStorage.setItem("is_admin_device", "true");
-      setAdminCookie(true);
-      setIsCurrentDeviceAdmin(true);
-    }
-
-    const currentSessionId = sessionStorage.getItem("visitor_session_id");
-    if (currentSessionId) {
-      fetch("/api/visitors", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "set_session_admin", sessionId: currentSessionId, isAdmin: newAdminState }),
-      })
-        .finally(() => {
-          handleFetchJourneys();
-          handleFetchIntent();
-        });
-    } else {
-      handleFetchJourneys();
-      handleFetchIntent();
-    }
-  };
-
   const handleDeleteJourney = async (id: string) => {
     if (!window.confirm("Ви дійсно бажаєте видалити цю сесію відвідувача з журналу?")) return;
     setJourneys((prev) => prev.filter((j) => j.id !== id));
-    setExpandedJourneys((prev) => {
-      if (!prev[id]) return prev;
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
     try {
-      await fetch("/api/visitors", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete_journey", id }),
-      });
+      await deleteJourneyApi(id);
       handleFetchJourneys();
     } catch {
       // offline fallback
@@ -684,33 +580,21 @@ export default function AdminPage() {
       prev.map((j) => (j.id === id ? { ...j, isAdminDevice: !j.isAdminDevice } : j))
     );
     try {
-      await fetch("/api/visitors", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "toggle_admin_session", id }),
-      });
+      await toggleSessionAdminApi(id);
       handleFetchJourneys();
     } catch {
       // offline fallback
     }
   };
 
-  const handleFetchJourneys = async (filterParam?: string, searchParam?: string) => {
+  const handleFetchJourneys = async (filterParam?: JourneyFilterType, searchParam?: string) => {
     setIsLoadingJourneys(true);
-    if (filterParam !== undefined || searchParam !== undefined) {
-      setVisibleJourneysCount(25);
-    }
     try {
       const activeFilter = filterParam !== undefined ? filterParam : latestJourneyFilter.current;
       const activeSearch = searchParam !== undefined ? searchParam : latestJourneySearch.current;
-      const q = encodeURIComponent(activeSearch.trim());
-      const res = await fetch(`/api/visitors?filter=${activeFilter}${q ? `&q=${q}` : ""}`);
-      if (!res.ok) throw new Error("Failed to fetch visitor journeys");
-      const data = await res.json();
-      if (data.journeys) {
-        setJourneys(data.journeys);
-        if (data.stats) setJourneyStats(data.stats);
-      }
+      const data = await fetchJourneysApi(activeFilter, activeSearch);
+      setJourneys(data.journeys);
+      setJourneyStats(data.stats);
     } catch {
       // Graceful fallback
     } finally {
@@ -718,122 +602,13 @@ export default function AdminPage() {
     }
   };
 
-  const copyTextSafely = async (text: string): Promise<boolean> => {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-    } catch {
-      // fallback below
-    }
-    try {
-      const textArea = document.createElement("textarea");
-      textArea.value = text;
-      textArea.style.position = "fixed";
-      textArea.style.left = "-9999px";
-      textArea.style.top = "-9999px";
-      textArea.style.opacity = "0";
-      document.body.appendChild(textArea);
-      textArea.focus();
-      textArea.select();
-      const successful = document.execCommand("copy");
-      document.body.removeChild(textArea);
-      return successful;
-    } catch {
-      return false;
-    }
-  };
-
-  const handleCopyIp = async (ip: string) => {
-    await copyTextSafely(ip);
-    setCopiedIp(ip);
-    setTimeout(() => setCopiedIp(null), 2000);
-  };
-
-  const handleCopyUa = async (ua: string) => {
-    await copyTextSafely(ua);
-    setCopiedUa(ua);
-    setTimeout(() => setCopiedUa(null), 2000);
-  };
-
-  const handleExportVisitorsJson = () => {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      stats: journeyStats,
-      visitorsCount: journeys.length,
-      journeys,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `visitors-telemetry-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportVisitorsCsv = () => {
-    if (journeys.length === 0) {
-      alert("Немає записів телеметрії для експорту в CSV.");
-      return;
-    }
-    const headers = [
-      "Session ID",
-      "Visitor ID",
-      "Started At",
-      "Last Active At",
-      "Duration (s)",
-      "Role",
-      "Country",
-      "City",
-      "IP",
-      "Device",
-      "OS",
-      "Browser",
-      "GPU",
-      "Network",
-      "Referrer",
-      "Steps Count",
-      "Converted",
-    ];
-    const rows = journeys.map((j) => [
-      `"${(j.id || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.visitorId || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(formatTelemetryTimestamp(j.startedAt, j.id) || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(formatTelemetryTimestamp(j.lastActiveAt, j.id) || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      j.totalDurationSec,
-      j.isAdminDevice ? "Admin" : "Guest",
-      `"${(j.country || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.city || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.ip || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.deviceType || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.system?.os || j.os || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.system?.browser || j.browser || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.hardware?.gpuRenderer || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.network?.effectiveType || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      `"${(j.marketing?.referrerDomain || j.referrer || "").replace(/\r\n|\r|\n/g, " ").replace(/"/g, '""')}"`,
-      j.steps?.length || 0,
-      j.converted ? "Yes" : "No",
-    ]);
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `visitors-telemetry-${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const handleClearAllJourneys = async () => {
     if (!window.confirm("Ви дійсно бажаєте очистити всю телеметрію та історію сесій відвідувачів?")) return;
     setJourneys([]);
-    setExpandedJourneys({});
     setJourneyStats({
       total: 0,
       external: 0,
+      corporate: 0,
       admin: 0,
       redirected: 0,
       converted: 0,
@@ -845,14 +620,26 @@ export default function AdminPage() {
       topOs: [],
     });
     try {
-      await fetch("/api/visitors", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "clear_all" }),
-      });
+      await clearAllJourneysApi();
       handleFetchJourneys();
     } catch {
       // offline fallback
+    }
+  };
+
+  const handleBackfillGeo = async () => {
+    setIsBackfillingGeo(true);
+    try {
+      const data = await backfillGeoApi();
+      if (data.journeys && Array.isArray(data.journeys)) {
+        setJourneys(data.journeys);
+      }
+      await handleFetchJourneys();
+      alert(`Геолокацію перевірено та оновлено! Збагачено сесій: ${data.updatedCount || 0}`);
+    } catch {
+      alert("Помилка при оновленні геоданих");
+    } finally {
+      setIsBackfillingGeo(false);
     }
   };
 
@@ -1125,16 +912,10 @@ export default function AdminPage() {
       const data = await res.json();
       if (data.results) {
         setPingData(data.results);
-        const now = new Date();
-        const dateStr = now.toLocaleDateString("sv-SE");
-        const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        setLastPingTimestamp(`${dateStr} ${timeStr}`);
+        setLastPingTimestamp(formatIsoTimestamp(new Date()));
       }
     } catch {
-      const now = new Date();
-      const dateStr = now.toLocaleDateString("sv-SE");
-      const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      const currentStamp = `${dateStr} ${timeStr}`;
+      const currentStamp = formatIsoTimestamp(new Date());
       setPingData([
         { domain: "cloudflare.com", ping: "Помилка", latencyMs: 9999, status: "503 Network Error", ssl: "Unavailable", lastChecked: currentStamp },
         { domain: "api.github.com", ping: "Помилка", latencyMs: 9999, status: "503 Network Error", ssl: "Unavailable", lastChecked: currentStamp },
@@ -1614,13 +1395,6 @@ export default function AdminPage() {
     }
   };
 
-  const toggleJourneyExpanded = (id: string) => {
-    setExpandedJourneys((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
   const handleExportDataJson = () => {
     const backup = {
       exportedAt: new Date().toISOString(),
@@ -1644,10 +1418,12 @@ export default function AdminPage() {
 
   const navItems: NavItem[] = [
     { id: "overview", label: "Дашборд", icon: Activity },
-    { id: "intent", label: "Рекрутери & CV", icon: Target, badge: intentCounts.cvDownloads },
+    { id: "targeting", label: "Таргет & Версії", icon: Target },
+    { id: "intent", label: "Рекрутери & CV", icon: TrendingUp, badge: intentCounts.cvDownloads },
     { id: "visitors", label: "Відвідувачі & Шляхи", icon: Compass, badge: journeyStats.external },
     { id: "routing", label: "Маршрутизатор", icon: Split, badge: redirectConfig.enabled ? redirectConfig.stats?.totalRedirected : undefined },
     { id: "projects", label: "Проєкти", icon: Layers },
+    { id: "videos", label: "Відео & Шортси", icon: Film },
     { id: "inquiries", label: "Заявки", icon: Inbox, badge: inquiries.filter((i) => i.status === "new").length },
     { id: "telemetry", label: "Мережа & Сервіси", icon: Radio },
     { id: "settings", label: "Налаштування", icon: Sliders },
@@ -2665,876 +2441,31 @@ export default function AdminPage() {
             TAB 3: FULL VISITOR JOURNEYS (CLICKSTREAM)
            ──────────────────────────────────────────────────────── */}
         {activeTab === "visitors" && (
-          <div className="space-y-6">
-            {/* Header & Main Actions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-bold text-[#eeece5] tracking-tight flex items-center gap-2">
-                  <Compass className="text-[#c4a160]" size={20} />
-                  <span>Повна Телеметрія та Шляхи Відвідувачів (Visitor Telemetry)</span>
-                </h2>
-                <p className="text-xs text-[#a39c91] font-mono mt-0.5">
-                  Глибока діагностика апаратного забезпечення (GPU, CPU, RAM, батарея, Retina), мережі (RTT, Downlink), геолокації (IP, місто) та повний покроковий клікстрім
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                <button
-                  onClick={handleExportVisitorsJson}
-                  className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs font-mono text-[#eeece5] transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
-                  title="Завантажити зібрані дані телеметрії у форматі JSON"
-                >
-                  <Download size={13} className="text-[#c4a160]" />
-                  <span>Експорт JSON</span>
-                </button>
-
-                <button
-                  onClick={handleExportVisitorsCsv}
-                  disabled={journeys.length === 0}
-                  className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-xs font-mono text-[#eeece5] transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
-                  title="Завантажити зібрані дані телеметрії у форматі CSV"
-                >
-                  <Download size={13} className="text-cyan-400" />
-                  <span>Експорт CSV</span>
-                </button>
-
-                <button
-                  onClick={handleClearAllJourneys}
-                  className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-mono transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
-                  title="Очистити всю телеметрію та історію сесій"
-                >
-                  <Trash2 size={13} />
-                  <span>Очистити</span>
-                </button>
-
-                <button
-                  onClick={() => handleFetchJourneys()}
-                  disabled={isLoadingJourneys}
-                  className="px-4 py-2 rounded-xl bg-[#c4a160] hover:bg-[#d6b578] disabled:opacity-50 text-[#11100e] text-xs font-mono font-semibold transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
-                >
-                  <RefreshCw size={13} className={isLoadingJourneys ? "animate-spin" : ""} />
-                  <span>{isLoadingJourneys ? "Оновлення..." : "Оновити дані"}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Diagnostic KPI Metrics Banner */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-              <div className="p-4 rounded-2xl bg-[#11100e] border border-white/10 space-y-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#777168] flex items-center justify-between">
-                  <span>Трафік & Гості</span>
-                  <Globe size={13} className="text-cyan-400" />
-                </div>
-                <div className="text-2xl font-bold font-mono text-[#eeece5]">
-                  {journeyStats.external} <span className="text-xs text-[#777168] font-normal">гостей</span>
-                </div>
-                <div className="text-[11px] font-mono text-[#a39c91] flex items-center gap-2">
-                  <span>Всього сесій: {journeyStats.total}</span>
-                  <span className="text-[#777168]">&bull;</span>
-                  <span>Адмін: {journeyStats.admin}</span>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-[#11100e] border border-white/10 space-y-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#777168] flex items-center justify-between">
-                  <span>Конверсії & Редіректи</span>
-                  <Target size={13} className="text-[#c4a160]" />
-                </div>
-                <div className="text-2xl font-bold font-mono text-[#c4a160]">
-                  {journeyStats.converted} <span className="text-xs text-[#777168] font-normal">конверсій</span>
-                </div>
-                <div className="text-[11px] font-mono text-[#a39c91] flex items-center gap-2">
-                  <span>Редіректи роутера: {journeyStats.redirected}</span>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-[#11100e] border border-white/10 space-y-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#777168] flex items-center justify-between">
-                  <span>Пристрої</span>
-                  <Monitor size={13} className="text-emerald-400" />
-                </div>
-                <div className="text-2xl font-bold font-mono text-[#eeece5]">
-                  {journeyStats.desktop || 0} <span className="text-xs text-[#777168] font-normal">десктоп</span>
-                </div>
-                <div className="text-[11px] font-mono text-[#a39c91] flex items-center gap-2">
-                  <span>Мобільні / Планшети: {journeyStats.mobile || 0}</span>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-[#11100e] border border-white/10 space-y-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#777168] flex items-center justify-between">
-                  <span>Топ Локації</span>
-                  <MapPin size={13} className="text-rose-400" />
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  {journeyStats.topCountries && journeyStats.topCountries.length > 0 ? (
-                    journeyStats.topCountries.map((c, i) => (
-                      <span
-                        key={i}
-                        className="text-[10px] font-mono bg-white/[0.05] border border-white/10 px-2 py-0.5 rounded-md text-[#eeece5]"
-                      >
-                        {c.country} ({c.count})
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-xs font-mono text-[#777168]">Немає даних</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Device Recognition Status Box */}
-            <div className="p-4 rounded-2xl bg-[#11100e] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    isCurrentDeviceAdmin
-                      ? "bg-[#c4a160]/20 text-[#c4a160] border border-[#c4a160]/40"
-                      : "bg-white/5 text-[#777168] border border-white/10"
-                  }`}
-                >
-                  <Laptop size={18} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[#eeece5] font-semibold">Ваш поточний пристрій:</span>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full uppercase ${
-                        isCurrentDeviceAdmin
-                          ? "bg-[#c4a160]/20 text-[#c4a160] font-bold border border-[#c4a160]/40"
-                          : "bg-white/5 text-[#777168] border border-white/10"
-                      }`}
-                    >
-                      {isCurrentDeviceAdmin ? "👤 Зареєстровано як пристрій Адміна" : "🌐 Зовнішній / Невідомий"}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#777168] mt-0.5">
-                    {isCurrentDeviceAdmin
-                      ? "Всі сесії з цього браузера автоматично маркуються як 'Ви (Адмін)', не перенаправляються роутером і виключаються з фільтру гостей."
-                      : "Цей браузер ще не був зафіксований як адмінський. Увійдіть у кабінет, щоб закріпити його."}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={handleToggleAdminDevice}
-                className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] text-[#a39c91] hover:text-[#eeece5] transition-colors cursor-pointer self-start sm:self-auto shrink-0"
-              >
-                {isCurrentDeviceAdmin ? "Скинути мітку для тесту" : "Позначити пристрій як адмінський"}
-              </button>
-            </div>
-
-            {/* Live Search & Filter Bar */}
-            <div className="p-4 rounded-2xl bg-[#11100e] border border-white/10 space-y-3">
-              {/* Search input */}
-              <div className="relative">
-                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#777168]" />
-                <input
-                  type="text"
-                  value={journeySearch}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setJourneySearch(val);
-                    if (journeySearchTimer.current) clearTimeout(journeySearchTimer.current);
-                    journeySearchTimer.current = setTimeout(() => {
-                      handleFetchJourneys(journeyFilter, val);
-                    }, 250);
-                  }}
-                  placeholder="Пошук за IP, містом, країною, моделлю відеокарти (GPU), ОС, браузером, UTM чи ID сесії..."
-                  className="w-full bg-[#08090a] border border-white/10 rounded-xl pl-9 pr-24 py-2 text-xs font-mono text-[#eeece5] placeholder:text-[#555048] focus:outline-none focus:border-[#c4a160]/50 transition-colors"
-                />
-                {journeySearch && (
-                  <button
-                    onClick={() => {
-                      setJourneySearch("");
-                      if (journeySearchTimer.current) clearTimeout(journeySearchTimer.current);
-                      handleFetchJourneys(journeyFilter, "");
-                    }}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-[#a39c91] hover:text-[#eeece5] bg-white/[0.06] hover:bg-white/[0.1] px-2 py-0.5 rounded cursor-pointer transition-colors"
-                  >
-                    Очистити
-                  </button>
-                )}
-              </div>
-
-              {/* Filter Buttons */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-white/[0.06] w-full min-w-0">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 w-full max-w-full min-w-0">
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("external");
-                      handleFetchJourneys("external", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      journeyFilter === "external"
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <Globe size={12} />
-                    <span>Лише гості ({journeyStats.external})</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("converted");
-                      handleFetchJourneys("converted", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      journeyFilter === "converted"
-                        ? "bg-[#c4a160]/20 text-[#c4a160] border border-[#c4a160]/40 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <Target size={12} />
-                    <span>З діями CV/контакти ({journeyStats.converted})</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("redirected");
-                      handleFetchJourneys("redirected", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      journeyFilter === "redirected"
-                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <Split size={12} />
-                    <span>Перенаправлені ⚡ ({journeyStats.redirected})</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("desktop");
-                      handleFetchJourneys("desktop", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      journeyFilter === "desktop"
-                        ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <Laptop size={12} />
-                    <span>💻 Десктоп ({journeyStats.desktop || 0})</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("mobile");
-                      handleFetchJourneys("mobile", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      journeyFilter === "mobile"
-                        ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <Smartphone size={12} />
-                    <span>📱 Мобільні ({journeyStats.mobile || 0})</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("bots");
-                      handleFetchJourneys("bots", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      journeyFilter === "bots"
-                        ? "bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <span>🤖 Боти ({journeyStats.bots || 0})</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("admin");
-                      handleFetchJourneys("admin", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      journeyFilter === "admin"
-                        ? "bg-white/15 text-[#eeece5] border border-white/30 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <User size={12} />
-                    <span>Адмін ({journeyStats.admin})</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setJourneyFilter("all");
-                      handleFetchJourneys("all", journeySearch);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer ${
-                      journeyFilter === "all"
-                        ? "bg-white/15 text-[#eeece5] border border-white/30 font-semibold"
-                        : "bg-[#08090a] text-[#a39c91] hover:text-[#eeece5] border border-white/10"
-                    }`}
-                  >
-                    <span>Всі ({journeyStats.total})</span>
-                  </button>
-                </div>
-
-                <div className="text-[11px] font-mono text-[#777168]">
-                  Знайдено: {journeys.length} сесій
-                </div>
-              </div>
-            </div>
-
-            {/* Interactive Structured Journey Cards */}
-            <div className="space-y-4">
-              {journeys.length === 0 ? (
-                <div className="p-12 text-center rounded-2xl bg-[#11100e] border border-white/10 text-xs font-mono text-[#777168] space-y-2">
-                  <Compass size={24} className="mx-auto text-[#777168]/50 mb-1" />
-                  <div>Сесій у цій вибірці не знайдено.</div>
-                  <div className="text-[11px] text-[#555048]">
-                    Спробуйте змінити фільтри або очистити рядок пошуку.
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {journeys.slice(0, visibleJourneysCount).map((j) => {
-                  const isExpanded = expandedJourneys[j.id] ?? false;
-
-                  return (
-                    <div
-                      key={j.id}
-                      className={`p-5 rounded-2xl border transition-all space-y-4 ${
-                        j.converted
-                          ? "bg-[#11100e] border-[#c4a160]/40 shadow-md shadow-[#c4a160]/5"
-                          : j.isAdminDevice
-                          ? "bg-[#11100e]/70 border-white/10"
-                          : "bg-[#11100e] border-white/10 hover:border-white/20"
-                      }`}
-                    >
-                      {/* Session Top Bar */}
-                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Device / Status Pill (Clickable Toggle) */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleSessionAdmin(j.id);
-                            }}
-                            title="Клікніть, щоб змінити: Гість ⇄ Ви (Адмін)"
-                            className={`text-[9px] font-mono px-2 py-0.5 rounded-full uppercase font-bold flex items-center gap-1 border cursor-pointer hover:opacity-80 transition-opacity ${
-                              j.isAdminDevice
-                                ? "bg-white/10 text-[#a39c91] border-white/20 hover:border-white/40"
-                                : j.converted
-                                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                                : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
-                            }`}
-                          >
-                            {j.isAdminDevice ? <User size={10} /> : <Globe size={10} />}
-                            <span>{j.isAdminDevice ? "Ви (Адмін)" : "Гість"}</span>
-                          </button>
-
-                          {/* Country & City */}
-                          <span className="text-xs font-bold font-mono text-[#eeece5] flex items-center gap-1">
-                            <span>{j.country}</span>
-                            {j.city && j.city !== "Unknown City" && (
-                              <span className="text-[#a39c91] font-normal">&bull; {j.city}</span>
-                            )}
-                          </span>
-
-                          {/* IP Pill with Copy Button */}
-                          <span className="inline-flex items-center gap-1 bg-[#08090a] border border-white/10 rounded-md px-2 py-0.5 text-[11px] font-mono text-[#eeece5]">
-                            <span className="text-[#777168]">IP:</span>
-                            <span>{j.ip}</span>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCopyIp(j.ip);
-                              }}
-                              className="text-[#a39c91] hover:text-[#c4a160] transition-colors ml-0.5 cursor-pointer"
-                              title="Копіювати IP адресу"
-                            >
-                              {copiedIp === j.ip ? (
-                                <Check size={11} className="text-emerald-400" />
-                              ) : (
-                                <Copy size={11} />
-                              )}
-                            </button>
-                          </span>
-
-                          {/* Visit Counter */}
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[#a39c91]">
-                            Візит #{j.visitCount || 1}
-                          </span>
-
-                          {/* Started At & Duration */}
-                          <span className="text-[11px] font-mono text-[#777168]">
-                            {formatTelemetryTimestamp(j.startedAt, j.id)}
-                            {j.lastActiveAt && j.lastActiveAt !== j.startedAt && (
-                              <span className="text-[#a39c91]"> &rarr; {formatTelemetryTimestamp(j.lastActiveAt, j.id)}</span>
-                            )}{" "}
-                            &bull; ⏱️ {j.totalDurationSec} сек на сайті
-                          </span>
-
-                          {/* Conversion Badge */}
-                          {j.converted && (
-                            <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-[#c4a160]/20 text-[#c4a160] border border-[#c4a160]/40 font-semibold flex items-center gap-1">
-                              <Target size={9} />
-                              <span>Конверсія в лід</span>
-                            </span>
-                          )}
-
-                          {/* Bot Indicator */}
-                          {j.system?.isBotOrHeadless && (
-                            <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold">
-                              🤖 Headless/Bot
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Action Buttons & Quick Referrer */}
-                        <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                          <span className="text-[11px] font-mono text-[#777168] truncate max-w-[200px]">
-                            Вхід: <span className="text-[#eeece5]">{j.marketing?.referrerDomain || j.referrer}</span>
-                          </span>
-
-                          <button
-                            onClick={() => toggleJourneyExpanded(j.id)}
-                            className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-mono text-[#eeece5] flex items-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            <span>{isExpanded ? "Згорнути" : "Детальна телеметрія"}</span>
-                            <span className="text-[10px] text-[#c4a160] font-bold">
-                              ({(j.steps?.length || 0)} кроків)
-                            </span>
-                            {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                          </button>
-
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteJourney(j.id);
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-colors cursor-pointer"
-                            title="Видалити сесію"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Quick Diagnostic Hardware & Network Tags Bar */}
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                        {/* Device / OS / Browser */}
-                        <span className="bg-[#08090a] border border-white/[0.08] px-2.5 py-1 rounded-lg text-[#eeece5] flex items-center gap-1.5">
-                          {j.deviceType === "mobile" ? (
-                            <Smartphone size={12} className="text-indigo-400" />
-                          ) : j.deviceType === "tablet" ? (
-                            <Tablet size={12} className="text-purple-400" />
-                          ) : (
-                            <Laptop size={12} className="text-cyan-400" />
-                          )}
-                          <span>
-                            {j.system?.os || j.os} {j.system?.osVersion || ""} &bull; {j.system?.browser || j.browser} {j.system?.browserVersion ? `v${String(j.system.browserVersion).replace(/^v/, "").split(".")[0]}` : ""}
-                          </span>
-                        </span>
-
-                        {/* GPU Tag */}
-                        {j.hardware?.gpuRenderer && (
-                          <span
-                            className="bg-[#08090a] border border-white/[0.08] px-2.5 py-1 rounded-lg text-[#c4a160] flex items-center gap-1.5 max-w-[280px] truncate"
-                            title={j.hardware.gpuRenderer}
-                          >
-                            <Zap size={12} className="shrink-0" />
-                            <span className="truncate">GPU: {j.hardware.gpuRenderer}</span>
-                          </span>
-                        )}
-
-                        {/* Screen Resolution & Retina */}
-                        <span className="bg-[#08090a] border border-white/[0.08] px-2.5 py-1 rounded-lg text-[#a39c91] flex items-center gap-1.5">
-                          <Maximize2 size={12} className="text-[#777168]" />
-                          <span>
-                            {j.hardware?.screenResolution || j.screenResolution}
-                            {j.hardware?.pixelRatio && j.hardware.pixelRatio > 1 && (
-                              <span className="text-[#c4a160] ml-1">({j.hardware.pixelRatio}x Retina)</span>
-                            )}
-                          </span>
-                        </span>
-
-                        {/* Network Quality */}
-                        {j.network && (
-                          <span className="bg-[#08090a] border border-white/[0.08] px-2.5 py-1 rounded-lg text-[#a39c91] flex items-center gap-1.5">
-                            <Wifi size={12} className={j.network.isOnline ? "text-emerald-400" : "text-rose-400"} />
-                            <span>
-                              {j.network.effectiveType.toUpperCase()}
-                              {j.network.downlink ? ` • ${j.network.downlink}` : ""}
-                              {j.network.rtt ? ` (${j.network.rtt})` : ""}
-                            </span>
-                          </span>
-                        )}
-
-                        {/* Battery */}
-                        {j.hardware?.batteryLevel !== null && j.hardware?.batteryLevel !== undefined && (
-                          <span className="bg-[#08090a] border border-white/[0.08] px-2.5 py-1 rounded-lg text-[#a39c91] flex items-center gap-1.5">
-                            {j.hardware.batteryCharging ? (
-                              <BatteryCharging size={12} className="text-emerald-400" />
-                            ) : (
-                              <Battery size={12} className="text-[#c4a160]" />
-                            )}
-                            <span>
-                              {j.hardware.batteryLevel}%
-                              {j.hardware.batteryCharging && <span className="text-emerald-400 ml-1">⚡</span>}
-                            </span>
-                          </span>
-                        )}
-
-                        {/* UTM Campaign badge */}
-                        {j.marketing?.utmCampaign && (
-                          <span className="bg-purple-500/10 border border-purple-500/30 text-purple-300 px-2 py-0.5 rounded-lg text-[10px]">
-                            utm: {j.marketing.utmCampaign}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Redirection Alert Banner if Triggered */}
-                      {j.redirectTriggered && (
-                        <div className="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/25 text-xs font-mono text-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
-                          <div className="flex items-center gap-2">
-                            <Split size={14} className="text-amber-400 shrink-0" />
-                            <span>
-                              <strong>АВТОМАТИЧНИЙ РЕДІРЕКТ:</strong> Гість перенаправлений з{" "}
-                              <code className="text-white bg-black/40 px-1.5 py-0.5 rounded">
-                                {j.redirectTriggered.from}
-                              </code>{" "}
-                              на{" "}
-                              <code className="text-white bg-black/40 px-1.5 py-0.5 rounded">
-                                {j.redirectTriggered.to}
-                              </code>{" "}
-                              (Правило: {j.redirectTriggered.rule})
-                            </span>
-                          </div>
-                          <span className="text-[10px] text-amber-400/80">
-                            {formatTelemetryTimestamp(j.redirectTriggered.timestamp, j.id)}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Expanded Deep Structured Telemetry Panels */}
-                      {isExpanded && (
-                        <div className="space-y-4 pt-3 border-t border-white/[0.08]">
-                          {/* 4 Structured Information Categories */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
-                            {/* Panel 1: Network & Geo */}
-                            <div className="p-4 rounded-xl bg-[#08090a] border border-white/[0.08] space-y-2.5">
-                              <div className="text-xs font-bold font-mono text-[#c4a160] flex items-center gap-1.5 border-b border-white/[0.06] pb-2">
-                                <Globe size={13} />
-                                <span>1. Мережа та Географія</span>
-                              </div>
-                              <div className="space-y-1.5 text-xs font-mono">
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">IP-адреса:</span>
-                                  <span className="text-[#eeece5] font-semibold flex items-center gap-1">
-                                    {j.ip}
-                                    <button
-                                      onClick={() => handleCopyIp(j.ip)}
-                                      className="text-[#a39c91] hover:text-[#c4a160] cursor-pointer"
-                                    >
-                                      {copiedIp === j.ip ? <Check size={10} className="text-emerald-400" /> : <Copy size={10} />}
-                                    </button>
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Країна:</span>
-                                  <span className="text-[#eeece5]">{j.country}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Місто / Регіон:</span>
-                                  <span className="text-[#eeece5] text-right truncate max-w-[130px]" title={`${j.city || ""} ${j.region || ""}`}>
-                                    {j.city || "—"} {j.region ? `(${j.region})` : ""}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Часовий пояс:</span>
-                                  <span className="text-[#eeece5] text-right truncate max-w-[130px]" title={j.timezone}>
-                                    {j.timezone || "—"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Зсув часу:</span>
-                                  <span className="text-[#eeece5]">{j.timezoneOffset || "—"}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Тип з&apos;єднання:</span>
-                                  <span className="text-emerald-400 font-semibold uppercase">{j.network?.effectiveType || "4G"}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Швидкість / RTT:</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.network?.downlink || "—"} {j.network?.rtt ? `(${j.network.rtt})` : ""}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Економія даних:</span>
-                                  <span className="text-[#eeece5]">{j.network?.saveData ? "Увімкнено (Save-Data)" : "Вимкнено"}</span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Panel 2: Hardware & Display */}
-                            <div className="p-4 rounded-xl bg-[#08090a] border border-white/[0.08] space-y-2.5">
-                              <div className="text-xs font-bold font-mono text-cyan-400 flex items-center gap-1.5 border-b border-white/[0.06] pb-2">
-                                <Cpu size={13} />
-                                <span>2. Залізо та Дисплей</span>
-                              </div>
-                              <div className="space-y-1.5 text-xs font-mono">
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Процесор (CPU):</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.hardware?.cpuCores ? `${j.hardware.cpuCores} ядер` : "—"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">ОЗП (RAM):</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.hardware?.memoryGb ? `~${j.hardware.memoryGb} GB` : "—"}
-                                  </span>
-                                </div>
-                                <div className="space-y-0.5">
-                                  <span className="text-[#777168] block">Відеокарта (GPU):</span>
-                                  <span className="text-[#c4a160] text-[11px] block truncate font-semibold" title={j.hardware?.gpuRenderer || "Не визначено"}>
-                                    {j.hardware?.gpuRenderer || "Generic WebGL"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Дисплей:</span>
-                                  <span className="text-[#eeece5]">{j.hardware?.screenResolution || j.screenResolution}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Вікно (Viewport):</span>
-                                  <span className="text-[#eeece5]">{j.hardware?.viewport || "—"}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Retina DPR / Колір:</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.hardware?.pixelRatio || 1}x &bull; {j.hardware?.colorDepth || 24}-bit
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Сенсор (Touch):</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.hardware?.touchSupport ? `Так (${j.hardware.maxTouchPoints} точок)` : "Ні"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Батарея:</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.hardware?.batteryLevel !== null && j.hardware?.batteryLevel !== undefined
-                                      ? `${j.hardware.batteryLevel}% ${j.hardware.batteryCharging ? "(Живлення ⚡)" : "(АКБ 🔋)"}`
-                                      : "Не надано"}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Panel 3: System & Software */}
-                            <div className="p-4 rounded-xl bg-[#08090a] border border-white/[0.08] space-y-2.5">
-                              <div className="text-xs font-bold font-mono text-emerald-400 flex items-center gap-1.5 border-b border-white/[0.06] pb-2">
-                                <Terminal size={13} />
-                                <span>3. Система та Браузер</span>
-                              </div>
-                              <div className="space-y-1.5 text-xs font-mono">
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Операційна система:</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.system?.os || j.os} {j.system?.osVersion || ""}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Браузер:</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.system?.browser || j.browser} {j.system?.browserVersion ? `v${j.system.browserVersion}` : ""}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Основна мова:</span>
-                                  <span className="text-[#eeece5]">{j.system?.language || "—"}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Тема оформлення:</span>
-                                  <span className="text-[#eeece5] flex items-center gap-1">
-                                    {j.system?.colorScheme === "dark" ? <Moon size={11} className="text-indigo-400" /> : <Sun size={11} className="text-amber-400" />}
-                                    <span>{j.system?.colorScheme === "dark" ? "Темна (Dark)" : "Світла (Light)"}</span>
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Зменшений рух:</span>
-                                  <span className="text-[#eeece5]">{j.system?.reducedMotion ? "Увімкнено" : "Вимкнено"}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Cookies / PDF:</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.system?.cookiesEnabled ? "Cookies ✓" : "Cookies ✕"} &bull; {j.system?.pdfViewerEnabled ? "PDF ✓" : "PDF ✕"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Do Not Track:</span>
-                                  <span className="text-[#eeece5]">{j.system?.doNotTrack ? "Активовано (1)" : "Вимкнено (0)"}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">WebDriver / Bot:</span>
-                                  <span className={j.system?.isBotOrHeadless ? "text-rose-400 font-bold" : "text-emerald-400"}>
-                                    {j.system?.isBotOrHeadless ? "⚠️ Headless" : "✓ Звичайний"}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Panel 4: Marketing & Navigation */}
-                            <div className="p-4 rounded-xl bg-[#08090a] border border-white/[0.08] space-y-2.5">
-                              <div className="text-xs font-bold font-mono text-purple-400 flex items-center gap-1.5 border-b border-white/[0.06] pb-2">
-                                <Route size={13} />
-                                <span>4. Джерело та UTM</span>
-                              </div>
-                              <div className="space-y-1.5 text-xs font-mono">
-                                <div className="space-y-0.5">
-                                  <span className="text-[#777168] block">Джерело переходу:</span>
-                                  <span className="text-[#eeece5] text-[11px] block truncate" title={j.marketing?.referrer || j.referrer}>
-                                    {j.marketing?.referrer || j.referrer}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Домен джерела:</span>
-                                  <span className="text-[#c4a160] font-semibold">{j.marketing?.referrerDomain || "Direct"}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Вхідна сторінка:</span>
-                                  <span className="text-[#eeece5] truncate max-w-[130px]" title={j.marketing?.landingPage || j.entryPath}>
-                                    {j.marketing?.landingPage || j.entryPath}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Поточна сторінка:</span>
-                                  <span className="text-[#eeece5] truncate max-w-[130px]" title={j.currentPath}>
-                                    {j.currentPath}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">Час завантаження:</span>
-                                  <span className="text-[#eeece5]">
-                                    {j.marketing?.pageLoadTimeMs ? `${j.marketing.pageLoadTimeMs} мс` : "—"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">UTM Campaign:</span>
-                                  <span className="text-purple-300 font-semibold truncate max-w-[120px]" title={j.marketing?.utmCampaign || "—"}>
-                                    {j.marketing?.utmCampaign || "—"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">UTM Source:</span>
-                                  <span className="text-[#eeece5] truncate max-w-[120px]" title={j.marketing?.utmSource || "—"}>
-                                    {j.marketing?.utmSource || "—"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-[#777168]">UTM Medium:</span>
-                                  <span className="text-[#eeece5] truncate max-w-[120px]" title={j.marketing?.utmMedium || "—"}>
-                                    {j.marketing?.utmMedium || "—"}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Raw User Agent Box with 1-Click Copy */}
-                          {j.system?.userAgent && (
-                            <div className="p-3 rounded-xl bg-[#08090a] border border-white/[0.08] flex items-center justify-between gap-3 text-xs font-mono">
-                              <div className="flex items-center gap-2 overflow-hidden">
-                                <Terminal size={13} className="text-[#777168] shrink-0" />
-                                <span className="text-[#777168] shrink-0">User-Agent:</span>
-                                <span className="text-[#a39c91] text-[11px] truncate select-all">
-                                  {j.system.userAgent}
-                                </span>
-                              </div>
-                              <button
-                                onClick={() => handleCopyUa(j.system?.userAgent || "")}
-                                className="px-2.5 py-1 rounded bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] text-[#eeece5] flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
-                              >
-                                {copiedUa === j.system.userAgent ? (
-                                  <>
-                                    <Check size={11} className="text-emerald-400" />
-                                    <span>Скопійовано!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy size={11} />
-                                    <span>Копіювати UA</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          )}
-
-                          {/* Clickstream Trail */}
-                          <div className="pt-2 space-y-3">
-                            <div className="text-[11px] font-mono uppercase tracking-wider text-[#777168] flex items-center gap-1.5">
-                              <Route size={13} className="text-[#c4a160]" />
-                              <span>Повна хронологія дій та переходів ({(j.steps?.length || 0)} кроків):</span>
-                            </div>
-
-                            <div className="relative pl-6 space-y-3 border-l-2 border-white/10 ml-2">
-                              {(j.steps || []).map((step, idx) => (
-                                <div key={idx} className="relative space-y-1">
-                                  <span className="absolute -left-[31px] top-1 w-2.5 h-2.5 rounded-full bg-[#c4a160] border-2 border-[#11100e]" />
-
-                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-[#777168]">{formatTelemetryTimestamp(step.timestamp, j.id)}</span>
-                                      <span className="font-bold text-[#eeece5] bg-[#08090a] px-2 py-0.5 rounded border border-white/[0.08]">
-                                        {step.path}
-                                      </span>
-                                      <span className="text-xs text-[#a39c91]">
-                                        {step.action}
-                                      </span>
-                                    </div>
-
-                                    <span className="text-[11px] text-[#777168]">
-                                      Час на кроці: ~{step.durationSec} сек
-                                    </span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {journeys.length > visibleJourneysCount && (
-                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-[#11100e] border border-white/10 font-mono text-xs">
-                    <div className="text-[#a39c91]">
-                      Показано <span className="text-[#eeece5] font-bold">{Math.min(visibleJourneysCount, journeys.length)}</span> із <span className="text-[#c4a160] font-bold">{journeys.length}</span> сесій
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => setVisibleJourneysCount((prev) => prev + 25)}
-                        className="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[#eeece5] transition-colors cursor-pointer"
-                      >
-                        Показати ще 25 сесій
-                      </button>
-                      <button
-                        onClick={() => setVisibleJourneysCount(journeys.length)}
-                        className="px-4 py-2 rounded-xl bg-[#c4a160]/10 hover:bg-[#c4a160]/20 border border-[#c4a160]/30 text-[#c4a160] transition-colors cursor-pointer"
-                      >
-                        Показати всі ({journeys.length})
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-            </div>
-          </div>
+          <AdminVisitorsView
+            journeys={journeys}
+            journeyStats={journeyStats}
+            isLoading={isLoadingJourneys}
+            isBackfillingGeo={isBackfillingGeo}
+            activeFilter={journeyFilter}
+            searchQuery={journeySearch}
+            onFilterChange={(f) => {
+              setJourneyFilter(f);
+              handleFetchJourneys(f, journeySearch);
+            }}
+            onSearchChange={(q) => {
+              setJourneySearch(q);
+              handleFetchJourneys(journeyFilter, q);
+            }}
+            onRefresh={() => handleFetchJourneys(journeyFilter, journeySearch)}
+            onJourneysChange={(updatedJourneys, stats) => {
+              setJourneys(updatedJourneys);
+              if (stats) setJourneyStats(stats);
+            }}
+            onDeleteJourney={handleDeleteJourney}
+            onToggleSessionAdmin={handleToggleSessionAdmin}
+            onClearAllJourneys={handleClearAllJourneys}
+            onBackfillGeo={handleBackfillGeo}
+          />
         )}
 
         {/* ────────────────────────────────────────────────────────
@@ -3961,6 +2892,21 @@ export default function AdminPage() {
             )}
             </div>
           </div>
+        )}
+
+        {/* ────────────────────────────────────────────────────────
+            TAB 5B: ENGINEERING VIDEO FEED & LAB SHORTS
+           ──────────────────────────────────────────────────────── */}
+        {activeTab === "videos" && <AdminVideoManager />}
+
+        {/* ────────────────────────────────────────────────────────
+            TAB 5C: TARGET LINKS & PORTFOLIO VERSIONING (v1..v4)
+           ──────────────────────────────────────────────────────── */}
+        {activeTab === "targeting" && (
+          <AdminTargetingManager
+            journeys={journeys}
+            intentEvents={intentEvents}
+          />
         )}
 
         {/* ────────────────────────────────────────────────────────

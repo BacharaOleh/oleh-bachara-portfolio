@@ -43,6 +43,43 @@ export default function NotFound() {
           </Link>
         </div>
 
+        {/* Flagship engineering cases quick access */}
+        <div className="pt-2 text-left space-y-2">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[#777168] text-center">
+            Прямий перехід до технічних кейсів:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+            <Link
+              href="/projects/san-pajda-automation"
+              className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-[#c4a160]/40 transition-colors block text-left"
+            >
+              <div className="text-[#c4a160] font-bold text-[11px]">01 · San-Pajda</div>
+              <div className="text-[#a39c91] text-[10px] truncate">Turbomixer SCADA & Oven</div>
+            </Link>
+            <Link
+              href="/projects/goodvalley-automation"
+              className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-[#c4a160]/40 transition-colors block text-left"
+            >
+              <div className="text-[#c4a160] font-bold text-[11px]">02 · Goodvalley</div>
+              <div className="text-[#a39c91] text-[10px] truncate">Food Lines & PLC S7-1500</div>
+            </Link>
+            <Link
+              href="/projects/wfm-industrial-mes"
+              className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-[#c4a160]/40 transition-colors block text-left"
+            >
+              <div className="text-[#c4a160] font-bold text-[11px]">03 · Industrial MES</div>
+              <div className="text-[#a39c91] text-[10px] truncate">FastAPI & 2D Canvas Twin</div>
+            </Link>
+            <Link
+              href="/projects/embedded-mesh-iot"
+              className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-[#c4a160]/40 transition-colors block text-left"
+            >
+              <div className="text-[#c4a160] font-bold text-[11px]">04 · Embedded Mesh</div>
+              <div className="text-[#a39c91] text-[10px] truncate">ESP32-C6 ESP-NOW &lt;10ms</div>
+            </Link>
+          </div>
+        </div>
+
         <div className="pt-4 border-t border-white/[0.08] text-[11px] font-mono text-[#777168]">
           Roman Deyneko Engineering &bull; Full-Stack &amp; Hardware Platform
         </div>

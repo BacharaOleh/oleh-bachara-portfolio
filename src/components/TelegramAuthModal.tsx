@@ -60,6 +60,7 @@ export function TelegramAuthModal({ isOpen, onClose, onSuccess }: TelegramAuthMo
     if (!isOpen) return;
 
     const handleMessage = (event: MessageEvent) => {
+      if (typeof window !== "undefined" && event.origin !== window.location.origin) return;
       if (event.data && event.data.type === "TELEGRAM_AUTH_SUCCESS") {
         const { user, sessionToken, message, mode } = event.data;
         setSessionResult({ user, sessionToken, message, mode });

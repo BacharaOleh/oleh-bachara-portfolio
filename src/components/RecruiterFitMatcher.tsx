@@ -31,6 +31,7 @@ import { trackIntent } from "@/lib/intent-tracker";
 interface RecruiterFitMatcherProps {
   lang: Lang;
   onOpenRecruiterModal: () => void;
+  defaultPresetId?: string;
 }
 
 export type DomainCategory = "all" | "embedded" | "automation" | "software" | "management";
@@ -84,20 +85,20 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "embedded-iot",
       category: "embedded",
-      label: "Embedded C/C++, FreeRTOS & Wireless IoT",
+      label: "Embedded Microcontrollers (ESP32/STM32), FreeRTOS & C/C++",
       proof:
-        "Production firmware on 32-bit MCUs (ESP32-C6 / STM32) with FreeRTOS: robust zero-router wireless mesh delivering <10ms packet latency in harsh RF industrial workshops.",
-      metric: "<10ms Mesh P2P",
+        "Microcontroller firmware on ESP32-C6 (RISC-V) and STM32: custom electronic interface modules, zero-router P2P wireless mesh (<10ms latency), FreeRTOS task scheduling, and noise-tolerant fieldbuses.",
+      metric: "ESP32/STM32 & FreeRTOS",
       company: "Goodvalley & R&D Lab",
       iconKey: "Radio",
     },
     {
       id: "industrial-plc",
       category: "automation",
-      label: "Industrial Automation, PLC & SCADA (Siemens S7)",
+      label: "Controls Engineering, PLC (ST / IEC 61131-3) & Siemens S7 / Beckhoff",
       proof:
-        "Commissioning, ladder logic & TIA Portal refactoring across San-Pajda & Goodvalley: eliminated micro-stoppages (-40%), boosted oven throughput by +33% and generated 71.1k PLN/yr verified energy savings.",
-      metric: "+33% Output / 71k PLN",
+        "Structured Text (IEC 61131-3) programming for Siemens S7-1200/1500 (TIA Portal) & Beckhoff. Drive commissioning, PID tuning, and machine logic refactoring (-40% micro-stoppages, +33% throughput, 71.1k PLN/yr gas savings).",
+      metric: "IEC 61131-3 (ST) / S7",
       company: "San-Pajda & Goodvalley",
       iconKey: "Cpu",
     },
@@ -124,10 +125,10 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "robotics-vision",
       category: "automation",
-      label: "Industrial Robotics & Computer Vision (UR-5 & OpenCV)",
+      label: "Industrial Computer Vision & Metrology (OpenCV, Sick & Test Systems)",
       proof:
-        "Computer vision optical inspection pipelines (OpenCV) for defect detection and integration with Universal Robots UR-5 robotic arms (+35% sort pace) and Sick vision sensors.",
-      metric: "UR-5 + OpenCV / Sick",
+        "Computer vision optical inspection pipelines (OpenCV) for defect detection, micro-geometry and position verification; Sick sensor integration; UR-5 robotic sorting arms (+35% sort pace).",
+      metric: "OpenCV, Sick & UR-5",
       company: "Colorland & Univ. of Ljubljana",
       iconKey: "Eye",
     },
@@ -164,20 +165,20 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "mobile-pos",
       category: "software",
-      label: "Mobile Hardware Integration & Industrial POS (Android / Kotlin)",
+      label: "Instrument Interfacing, Serial Buses (RS-232, USB, GPIB) & PC Software",
       proof:
-        "Commercial Android POS systems (Kotlin, Jetpack Compose, Coroutines) with serial COM RS-232 and Bluetooth SPP/BLE drivers for fiscal cash registers (Posnet, Novitus, Elzab) and ML Kit barcode scanning.",
-      metric: "Kotlin + RS-232 / BLE",
+        "Direct hardware interfacing over RS-232, USB Serial, GPIB, and Ethernet sockets. Built automated PC test applications in Python & C#, as well as Android industrial POS peripherals.",
+      metric: "RS-232 / USB / GPIB & PC Apps",
       company: "MostCentrService & KasaMobile",
       iconKey: "Smartphone",
     },
     {
       id: "mes-canvas",
       category: "software",
-      label: "Full-Stack IIoT & Real-Time MES Platforms",
+      label: "IMS Architecture, SCADA Platforms & Industrial MES (OPC UA / MQTT / SQL)",
       proof:
-        "High-throughput telemetry and dispatching: Python FastAPI asynchronous queues, WebSockets, and 60 FPS React 19 Canvas digital twin floor plans with live machine tool wear tracking.",
-      metric: "FastAPI + React 19 Canvas",
+        "Architected shop-floor SCADA/MES dispatching, integrating manufacturing equipment with SQL databases, AVEVA PI historians, OPC UA, MQTT, and real-time Python FastAPI / React 19 Canvas digital twins.",
+      metric: "SCADA & OPC UA / MQTT",
       company: "factory MES Platform",
       iconKey: "Database",
     },
@@ -194,10 +195,10 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "agile-management",
       category: "management",
-      label: "Engineering Leadership, Agile (Scrum/Kanban) & Lean Operations",
+      label: "Engineering Leadership, M.Sc. Management (120 ECTS) & Quality (MSA/SPC/Lean)",
       proof:
-        "Master of Science in Management (PANS, 120 ECTS): cross-functional delivery orchestration, Agile/Scrum sprint cycles, Jira issue tracking, Stage-Gate R&D milestones, and Lean process optimization (+33% OEE).",
-      metric: "Scrum + Lean (120 ECTS)",
+        "Master of Science in Management (PANS, 120 ECTS): cross-functional leadership across mechanical, controls, and software teams. Statistical quality control (MSA, SPC, DOE), ISO 9001/14001 auditing, and Lean manufacturing (+33% OEE).",
+      metric: "M.Sc. Leadership & MSA/SPC",
       company: "PANS Master in Management",
       iconKey: "Users",
     },
@@ -206,20 +207,20 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "embedded-iot",
       category: "embedded",
-      label: "Systemy Wbudowane C/C++, FreeRTOS & Wireless IoT",
+      label: "Mikrokontrolery Wbudowane (ESP32/STM32), FreeRTOS & C/C++",
       proof:
-        "Produkcyjne oprogramowanie układowe w C/C++ na mikrokontrolery 32-bit (ESP32-C6 / STM32) i FreeRTOS: niezawodna bezrouterowa sieć kratowa P2P z latencją <10ms w trudnych warunkach zakłóceń EM.",
-      metric: "<10ms Mesh P2P",
+        "Firmware na MCU 32-bit (ESP32-C6 RISC-V, STM32) z FreeRTOS: autorskie moduły sprzętowe, bezrouterowa sieć kratowa P2P o latencji <10ms, harmonogramowanie zadań i odporne magistrale.",
+      metric: "ESP32/STM32 & FreeRTOS",
       company: "Goodvalley & Własne R&D",
       iconKey: "Radio",
     },
     {
       id: "industrial-plc",
       category: "automation",
-      label: "Automatyka Przemysłowa, PLC & SCADA (Siemens S7)",
+      label: "Inżynieria Sterowania (Controls), PLC (ST / IEC 61131-3) & Siemens S7",
       proof:
-        "Uruchomienia i refaktoring logiki PLC (Siemens S7 / TIA Portal) w San-Pajda i Goodvalley: eliminacja mikroprzestojów (-40%), +33% wydajności linii wypieku i 71.1k PLN oszczędności gazu rocznie.",
-      metric: "+33% Wydajności / 71k PLN",
+        "Programowanie w Structured Text (IEC 61131-3) na Siemens S7-1200/1500 (TIA Portal) i Beckhoff. Uruchomienia napędów, strojenie PID i refaktoring logiki maszyn (-40% przestojów, +33% wydajności, 71.1k PLN/rok gazu).",
+      metric: "IEC 61131-3 (ST) / S7",
       company: "San-Pajda & Goodvalley",
       iconKey: "Cpu",
     },
@@ -246,10 +247,10 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "robotics-vision",
       category: "automation",
-      label: "Robotyka Przemysłowa & Wizja Maszynowa (UR-5 & OpenCV)",
+      label: "Wizja Maszynowa & Pomiary Optyczne (OpenCV, Sick & Stanowiska Testowe)",
       proof:
-        "Potoki wizyjne (OpenCV) do optycznej detekcji wad i pozycjonowania detali oraz integracja ramion robotycznych UR-5 z kamerami Sick (+35% do tempa sortowania).",
-      metric: "UR-5 + OpenCV / Sick",
+        "Potoki wizyjne (OpenCV) do optycznej detekcji wad, kontroli geometrii i pozycjonowania detali oraz integracja ramion robotycznych UR-5 z kamerami Sick (+35% do tempa sortowania).",
+      metric: "OpenCV, Sick & UR-5",
       company: "Colorland & Univ. of Ljubljana",
       iconKey: "Eye",
     },
@@ -286,20 +287,20 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "mobile-pos",
       category: "software",
-      label: "Integracja Sprzętowa Mobile POS (Android / Kotlin)",
+      label: "Interfejsy Aparatury, Magistrale (RS-232, USB, GPIB) & Aplikacje PC",
       proof:
-        "Komercyjne systemy kasowe Android POS (Kotlin, Jetpack Compose, Coroutines) ze sterownikami RS-232 COM i Bluetooth SPP/BLE dla drukarek fiskalnych (Posnet, Novitus, Elzab) i skanera ML Kit.",
-      metric: "Kotlin + RS-232 / BLE",
+        "Bezpośrednia komunikacja z urządzeniami i przyrządami pomiarowymi przez RS-232, USB Serial, GPIB i gniazda Ethernet. Tworzenie aplikacji pomiarowych w Python & C# oraz integracja urządzeń Android POS.",
+      metric: "RS-232 / USB / GPIB & PC Apps",
       company: "MostCentrService & KasaMobile",
       iconKey: "Smartphone",
     },
     {
       id: "mes-canvas",
       category: "software",
-      label: "Full-Stack IIoT & Platformy MES Czasu Rzeczywistego",
+      label: "Architektura IMS, Platformy SCADA & Przemysłowy MES (OPC UA / MQTT / SQL)",
       proof:
-        "Wysokowydajny dispatching i telemetria: asynchroniczny Python FastAPI, WebSockets i interaktywny cyfrowy bliźniak hali na React 19 Canvas w 60 FPS ze śledzeniem zużycia narzędzi.",
-      metric: "FastAPI + React 19 Canvas",
+        "Projektowanie architektury SCADA/MES na hali, integracja maszyn z relacyjnymi bazami SQL, archiwizatorami AVEVA PI, protokołami OPC UA i MQTT oraz cyfrowym bliźniakiem hali w Python FastAPI / React 19 Canvas.",
+      metric: "SCADA & OPC UA / MQTT",
       company: "Silnik factory MES",
       iconKey: "Database",
     },
@@ -316,10 +317,10 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
     {
       id: "agile-management",
       category: "management",
-      label: "Zarządzanie Inżynierskie, Agile (Scrum/Kanban) & Lean Operations",
+      label: "Zarządzanie Inżynierskie, Mgr Zarządzania (120 ECTS) & Jakość (MSA/SPC/Lean)",
       proof:
-        "Magister Zarządzania (PANS, 120 ECTS): koordynacja dostaw międzydyscyplinarnych, zwinne sprinty Scrum, Jira/Confluence, kamienie milowe Stage-Gate i optymalizacja procesów Lean (+33% OEE).",
-      metric: "Scrum + Lean (120 ECTS)",
+        "Magister Zarządzania (PANS, 120 ECTS): przywództwo techniczne łączące mechanikę, automatykę i oprogramowanie. Statystyczna kontrola jakości (MSA, SPC, DOE), audyty ISO 9001/14001 oraz optymalizacja Lean (+33% OEE).",
+      metric: "Mgr Zarządzania & MSA/SPC",
       company: "PANS Magister Zarządzania",
       iconKey: "Users",
     },
@@ -329,90 +330,78 @@ const REQUIREMENTS: Record<Lang, Requirement[]> = {
 const PRESETS: Record<Lang, RolePreset[]> = {
   en: [
     {
-      id: "cto-lead",
-      label: "🚀 Head of R&D / Engineering Lead",
-      badge: "6 Skills",
-      itemIds: ["agile-management", "embedded-iot", "industrial-plc", "mes-canvas", "edge-gateway", "wfm-energy"],
+      id: "controls-engineer",
+      label: "🎯 Controls Engineer (R&D Machine & PLC)",
+      badge: "5 Skills",
+      itemIds: ["industrial-plc", "virtual-commissioning", "robotics-vision", "embedded-iot", "cad-eplan"],
     },
     {
-      id: "automation-plc",
-      label: "🏭 Industrial Automation & PLC Lead",
+      id: "ims-engineer",
+      label: "🌐 IMS / SCADA & MES Integration Engineer",
       badge: "4 Skills",
-      itemIds: ["industrial-plc", "virtual-commissioning", "control-cabinets", "cad-eplan"],
+      itemIds: ["mes-canvas", "industrial-plc", "hardware-fieldbus", "wfm-energy"],
+    },
+    {
+      id: "msi-measurement",
+      label: "🔬 Measurement & Test Systems (MSI / R&D)",
+      badge: "4 Skills",
+      itemIds: ["mobile-pos", "robotics-vision", "edge-gateway", "agile-management"],
+    },
+    {
+      id: "automation-supervisor",
+      label: "👥 Automation System Engineering Supervisor",
+      badge: "5 Skills",
+      itemIds: ["agile-management", "industrial-plc", "control-cabinets", "virtual-commissioning", "mes-canvas"],
     },
     {
       id: "embedded-mesh",
-      label: "📡 Embedded Firmware & Mesh IoT",
+      label: "📡 Embedded Firmware & Industrial Mesh IoT",
       badge: "3 Skills",
       itemIds: ["embedded-iot", "edge-gateway", "hardware-fieldbus"],
     },
     {
-      id: "robotics-vision",
-      label: "🤖 Robotics & Computer Vision",
-      badge: "3 Skills",
-      itemIds: ["robotics-vision", "virtual-commissioning", "cad-eplan"],
-    },
-    {
-      id: "hardware-mobile",
-      label: "📱 Android Hardware & Mobile POS",
-      badge: "3 Skills",
-      itemIds: ["mobile-pos", "hardware-fieldbus", "edge-gateway"],
-    },
-    {
-      id: "fullstack-mes",
-      label: "💻 Full-Stack IIoT & MES Architect",
-      badge: "4 Skills",
-      itemIds: ["mes-canvas", "wfm-energy", "edge-gateway", "embedded-iot"],
-    },
-    {
-      id: "plant-maintenance",
-      label: "⚡ Plant Maintenance & Safety (UR)",
-      badge: "3 Skills",
-      itemIds: ["control-cabinets", "industrial-plc", "wfm-energy"],
+      id: "cto-lead",
+      label: "🚀 Head of R&D / Lead Systems Architect",
+      badge: "6 Skills",
+      itemIds: ["agile-management", "embedded-iot", "industrial-plc", "mes-canvas", "edge-gateway", "wfm-energy"],
     },
   ],
   pl: [
     {
-      id: "cto-lead",
-      label: "🚀 Head of R&D / Lead Inżynierii",
-      badge: "6 Umiejętności",
-      itemIds: ["agile-management", "embedded-iot", "industrial-plc", "mes-canvas", "edge-gateway", "wfm-energy"],
+      id: "controls-engineer",
+      label: "🎯 Controls Engineer (Maszyny R&D & PLC)",
+      badge: "5 Umiejętności",
+      itemIds: ["industrial-plc", "virtual-commissioning", "robotics-vision", "embedded-iot", "cad-eplan"],
     },
     {
-      id: "automation-plc",
-      label: "🏭 Lider Automatyki & PLC",
+      id: "ims-engineer",
+      label: "🌐 Inżynier IMS / SCADA & Integracja MES",
       badge: "4 Umiejętności",
-      itemIds: ["industrial-plc", "virtual-commissioning", "control-cabinets", "cad-eplan"],
+      itemIds: ["mes-canvas", "industrial-plc", "hardware-fieldbus", "wfm-energy"],
+    },
+    {
+      id: "msi-measurement",
+      label: "🔬 Systemy Pomiarowe & Testowe (MSI / R&D)",
+      badge: "4 Umiejętności",
+      itemIds: ["mobile-pos", "robotics-vision", "edge-gateway", "agile-management"],
+    },
+    {
+      id: "automation-supervisor",
+      label: "👥 Supervisor Inżynierii Systemów Automatyki",
+      badge: "5 Umiejętności",
+      itemIds: ["agile-management", "industrial-plc", "control-cabinets", "virtual-commissioning", "mes-canvas"],
     },
     {
       id: "embedded-mesh",
-      label: "📡 Embedded Firmware & Mesh IoT",
+      label: "📡 Firmware Wbudowany & Mesh IoT",
       badge: "3 Umiejętności",
       itemIds: ["embedded-iot", "edge-gateway", "hardware-fieldbus"],
     },
     {
-      id: "robotics-vision",
-      label: "🤖 Robotyka & Wizja Maszynowa",
-      badge: "3 Umiejętności",
-      itemIds: ["robotics-vision", "virtual-commissioning", "cad-eplan"],
-    },
-    {
-      id: "hardware-mobile",
-      label: "📱 Integracja Sprzętowa Mobile POS",
-      badge: "3 Umiejętności",
-      itemIds: ["mobile-pos", "hardware-fieldbus", "edge-gateway"],
-    },
-    {
-      id: "fullstack-mes",
-      label: "💻 Architekt Full-Stack IIoT & MES",
-      badge: "4 Umiejętności",
-      itemIds: ["mes-canvas", "wfm-energy", "edge-gateway", "embedded-iot"],
-    },
-    {
-      id: "plant-maintenance",
-      label: "⚡ Utrzymanie Ruchu (UR) & Bezpieczeństwo",
-      badge: "3 Umiejętności",
-      itemIds: ["control-cabinets", "industrial-plc", "wfm-energy"],
+      id: "cto-lead",
+      label: "🚀 Head of R&D / Główny Architekt Systemów",
+      badge: "6 Umiejętności",
+      itemIds: ["agile-management", "embedded-iot", "industrial-plc", "mes-canvas", "edge-gateway", "wfm-energy"],
     },
   ],
 };
@@ -502,20 +491,29 @@ const COPY = {
   },
 } as const;
 
-export function RecruiterFitMatcher({ lang, onOpenRecruiterModal }: RecruiterFitMatcherProps) {
+export function RecruiterFitMatcher({
+  lang,
+  onOpenRecruiterModal,
+  defaultPresetId,
+}: RecruiterFitMatcherProps) {
   const t = COPY[lang];
   const items = REQUIREMENTS[lang];
   const presets = PRESETS[lang];
   const domainTabs = DOMAIN_TABS[lang];
   const domainLabels = DOMAIN_LABELS[lang];
 
-  // Default select first 4 core competencies (Embedded IoT, PLC, Edge, Virtual Commissioning)
-  const [selectedIds, setSelectedIds] = useState<string[]>([
-    "embedded-iot",
-    "industrial-plc",
-    "edge-gateway",
-    "virtual-commissioning",
-  ]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    if (defaultPresetId) {
+      const matched = PRESETS[lang].find((p) => p.id === defaultPresetId);
+      if (matched) return matched.itemIds;
+    }
+    return [
+      "embedded-iot",
+      "industrial-plc",
+      "edge-gateway",
+      "virtual-commissioning",
+    ];
+  });
   const [activeCategory, setActiveCategory] = useState<DomainCategory>("all");
   const [copied, setCopied] = useState<boolean>(false);
 
@@ -779,7 +777,7 @@ export function RecruiterFitMatcher({ lang, onOpenRecruiterModal }: RecruiterFit
                   <button
                     key={item.id}
                     onClick={() => toggleItem(item.id)}
-                    className={`w-full min-w-0 max-w-full flex items-start sm:items-center justify-between p-3.5 sm:p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[52px] group active:scale-[0.99] ${
+                    className={`w-full min-w-0 max-w-full flex items-start sm:items-center justify-between p-3.5 sm:p-4 rounded-xl border text-left transition-colors cursor-pointer min-h-[52px] group active:scale-[0.99] ${
                       isSelected
                         ? "bg-[#181714] border-[#c4a160]/60 text-[#eeece5] shadow-[0_0_15px_rgba(196,161,96,0.08)]"
                         : "bg-[#11100e]/40 border-white/[0.08] text-[#a39c91] hover:border-white/20 hover:text-[#eeece5]"
@@ -877,7 +875,7 @@ export function RecruiterFitMatcher({ lang, onOpenRecruiterModal }: RecruiterFit
                     </div>
                     <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#c4a160] rounded-full transition-all duration-300"
+                        className="h-full bg-[#c4a160] rounded-full transition-[width] duration-300"
                         style={{
                           width: `${(domainBreakdown.embedded.selected / domainBreakdown.embedded.total) * 100}%`,
                         }}
@@ -895,7 +893,7 @@ export function RecruiterFitMatcher({ lang, onOpenRecruiterModal }: RecruiterFit
                     </div>
                     <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#c4a160] rounded-full transition-all duration-300"
+                        className="h-full bg-[#c4a160] rounded-full transition-[width] duration-300"
                         style={{
                           width: `${(domainBreakdown.automation.selected / domainBreakdown.automation.total) * 100}%`,
                         }}
@@ -913,7 +911,7 @@ export function RecruiterFitMatcher({ lang, onOpenRecruiterModal }: RecruiterFit
                     </div>
                     <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#c4a160] rounded-full transition-all duration-300"
+                        className="h-full bg-[#c4a160] rounded-full transition-[width] duration-300"
                         style={{
                           width: `${(domainBreakdown.software.selected / domainBreakdown.software.total) * 100}%`,
                         }}
@@ -931,7 +929,7 @@ export function RecruiterFitMatcher({ lang, onOpenRecruiterModal }: RecruiterFit
                     </div>
                     <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#c4a160] rounded-full transition-all duration-300"
+                        className="h-full bg-[#c4a160] rounded-full transition-[width] duration-300"
                         style={{
                           width: `${(domainBreakdown.management.selected / domainBreakdown.management.total) * 100}%`,
                         }}
@@ -984,7 +982,7 @@ export function RecruiterFitMatcher({ lang, onOpenRecruiterModal }: RecruiterFit
                   </div>
                 ) : (
                   <div className="space-y-2.5 max-h-80 sm:max-h-96 overflow-y-auto overscroll-contain pr-1 scrollbar-thin scrollbar-thumb-white/10 w-full min-w-0">
-                    <AnimatePresence>
+                    <AnimatePresence initial={false}>
                       {selectedItems.map((item) => {
                         const IconComponent = ICON_MAP[item.iconKey] || Cpu;
                         return (

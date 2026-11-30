@@ -6,6 +6,65 @@ const nextConfig: NextConfig = {
   },
   output: "standalone",
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/projects",
+        destination: "/#work",
+        permanent: false,
+      },
+      {
+        source: "/case/:id*",
+        destination: "/projects/:id*",
+        permanent: false,
+      },
+      {
+        source: "/cases/:id*",
+        destination: "/projects/:id*",
+        permanent: false,
+      },
+      {
+        source: "/project/:id*",
+        destination: "/projects/:id*",
+        permanent: false,
+      },
+      {
+        source: "/turbomixer",
+        destination: "/projects/san-pajda-automation",
+        permanent: false,
+      },
+      {
+        source: "/turbomixer-scada",
+        destination: "/projects/san-pajda-automation",
+        permanent: false,
+      },
+      {
+        source: "/san-pajda",
+        destination: "/projects/san-pajda-automation",
+        permanent: false,
+      },
+      {
+        source: "/goodvalley",
+        destination: "/projects/goodvalley-automation",
+        permanent: false,
+      },
+      {
+        source: "/wfm",
+        destination: "/projects/wfm-industrial-mes",
+        permanent: false,
+      },
+      {
+        source: "/mes",
+        destination: "/projects/wfm-industrial-mes",
+        permanent: false,
+      },
+      {
+        source: "/in",
+        destination: "/",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

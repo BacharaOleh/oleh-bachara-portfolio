@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export async function GET() {
+export async function GET(): Promise<ImageResponse> {
   return new ImageResponse(
     (
       <div style={{ height: "100%", width: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", backgroundColor: "#11100e", color: "#eeece5", padding: "58px 66px", fontFamily: "serif", position: "relative" }}>

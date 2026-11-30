@@ -87,11 +87,13 @@ export default function CvPage() {
               </h1>
               <p className="text-sm sm:text-base font-medium text-[#c4a160] mt-1">
                 {lang === "pl"
-                  ? "Head of R&D | Główny Inżynier Hardware, Systemów Wbudowanych i Full-Stack"
-                  : "Head of R&D | Lead Hardware, Embedded Systems & Full-Stack Architect"}
+                  ? "Inżynier Automatyki (Controls) | Architekt IMS & SCADA | Lider Prototypowania Maszyn R&D"
+                  : "Controls & Automation Engineer | IMS & Industrial Systems Architect | R&D Machine Prototyping Lead"}
               </p>
               <p className="text-xs font-mono text-[#a39c91] mt-2">
-                Przechlewo, Poland · Remote (EU) / Hybrid / Travel · Dual PL/UA Citizen
+                {lang === "pl"
+                  ? "Przechlewo, woj. pomorskie · Gotowość do relokacji / Hybryda / Zdalnie UE · Obywatel RP / UA · Pełne Prawa Pracy UE"
+                  : "Przechlewo, Pomorskie, Poland · Open to Relocation / Hybrid / Remote EU · Dual PL/UA Citizen · Full EU Work Rights"}
               </p>
             </div>
 
@@ -155,27 +157,27 @@ export default function CvPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-6 pt-6 border-t border-white/[0.08]">
             <div className="bg-[#11100e] p-3 rounded-xl border border-white/[0.06] text-center">
               <div className="font-mono text-lg sm:text-xl font-bold text-[#c4a160]">-40%</div>
-              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Downtime Cut</div>
+              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Downtime Cut (S7 ST)</div>
             </div>
             <div className="bg-[#11100e] p-3 rounded-xl border border-white/[0.06] text-center">
-              <div className="font-mono text-lg sm:text-xl font-bold text-cyan-400">Factory I/O</div>
-              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">3D Digital Twin</div>
+              <div className="font-mono text-lg sm:text-xl font-bold text-cyan-400">SCADA / MES</div>
+              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Ignition &amp; OPC UA</div>
             </div>
             <div className="bg-[#11100e] p-3 rounded-xl border border-white/[0.06] text-center">
-              <div className="font-mono text-lg sm:text-xl font-bold text-emerald-400">71.1k PLN</div>
-              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Annual Gas Saved</div>
+              <div className="font-mono text-lg sm:text-xl font-bold text-emerald-400">Machine R&amp;D</div>
+              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Prototyping &amp; Twin</div>
             </div>
             <div className="bg-[#11100e] p-3 rounded-xl border border-white/[0.06] text-center">
               <div className="font-mono text-lg sm:text-xl font-bold text-amber-400">+33%</div>
-              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Throughput (+33%)</div>
+              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Throughput (71.1k PLN)</div>
             </div>
             <div className="bg-[#11100e] p-3 rounded-xl border border-white/[0.06] text-center">
               <div className="font-mono text-lg sm:text-xl font-bold text-purple-400">&lt;10ms</div>
               <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">ESP-NOW Mesh</div>
             </div>
             <div className="bg-[#11100e] p-3 rounded-xl border border-white/[0.06] text-center">
-              <div className="font-mono text-lg sm:text-xl font-bold text-blue-400">100%</div>
-              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">Zero Punch Loss</div>
+              <div className="font-mono text-lg sm:text-xl font-bold text-blue-400">493 ECTS</div>
+              <div className="font-mono text-[10px] text-[#a39c91] mt-0.5">M.Sc. + 2x B.Sc. PANS</div>
             </div>
           </div>
         </div>
@@ -252,9 +254,9 @@ export default function CvPage() {
                 {lang === "pl" ? "Kluczowe kwalifikacje:" : "Key Highlights:"}
               </div>
               <ul className="space-y-1.5 list-disc list-inside text-[11px] text-[#eeece5]">
-                <li>{lang === "pl" ? "493 ECTS: 2x Inżynier (CS & Automatyka) + Magister Zarządzania" : "493 ECTS: Dual B.Sc. Eng. (CS & Automation) + M.Sc. Management"}</li>
-                <li>{lang === "pl" ? "Praktyka przemysłowa: San-Pajda, Goodvalley, Siemens S7, Factory I/O, Android POS" : "Industrial track record: San-Pajda, Goodvalley, Siemens S7, Factory I/O, Android POS"}</li>
-                <li>{lang === "pl" ? "ESP-NOW Mesh (<10ms), Raspberry Pi Edge, FastAPI + React 19" : "ESP-NOW Mesh (<10ms), Raspberry Pi Edge, FastAPI + React 19"}</li>
+                <li>{lang === "pl" ? "493 ECTS: 2x Inżynier (CS & Automatyka) + Magister Zarządzania (PANS)" : "493 ECTS: Dual B.Sc. Eng. (CS & Automation) + M.Sc. Management (PANS)"}</li>
+                <li>{lang === "pl" ? "Inżynieria sterowania: Siemens S7 (TIA Portal) & Beckhoff w Structured Text (ST IEC 61131-3), Sick vision, Factory I/O" : "Controls engineering: Siemens S7 (TIA Portal) & Beckhoff in Structured Text (ST IEC 61131-3), Sick vision, Factory I/O"}</li>
+                <li>{lang === "pl" ? "Architektura IMS & SCADA: Ignition, MES, OPC UA, MQTT, Python (FastAPI & pomiary) oraz mikrokontrolery ESP32/ARM" : "IMS & SCADA architecture: Ignition, MES, OPC UA, MQTT, Python (FastAPI & test automation), ESP32/ARM microcontrollers"}</li>
               </ul>
             </div>
           </div>

@@ -180,11 +180,11 @@ export default function MeshExplainerPage() {
   const t = COPY[lang];
 
   return (
-    <div className="site-shell min-h-screen w-full max-w-full overflow-x-hidden overflow-x-clip">
+    <div className="site-shell min-h-screen w-full max-w-full overflow-x-clip">
       <div className="site-grain" aria-hidden="true" />
 
       {/* Top Header */}
-      <header className="sticky top-0 z-50 border-b border-white/[0.09] bg-[#11100e]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-white/[0.09] bg-[#11100e]/90 backdrop-blur-md">
         <div className="container-custom flex min-h-16 sm:min-h-20 items-center justify-between py-3 sm:py-4">
           <Link
             href="/"

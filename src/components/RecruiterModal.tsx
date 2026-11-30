@@ -86,7 +86,9 @@ export function RecruiterModal({ isOpen, onClose, lang }: RecruiterModalProps) {
                   {isPl ? "Executive Brief & Status Inżynierski" : "Executive Brief & Engineering Profile"}
                 </h3>
                 <p className="text-xs text-[#c4a160] font-mono truncate mt-0.5">
-                  Roman Deyneko — Head of R&D / Lead Hardware & Full-Stack
+                  {isPl
+                    ? "Roman Deyneko — Controls & Automation Engineer · IMS & SCADA · R&D Machine Prototyping"
+                    : "Roman Deyneko — Controls & Automation Engineer · IMS & SCADA Architect · R&D Machine Prototyping"}
                 </p>
               </div>
             </div>
@@ -163,12 +165,12 @@ export function RecruiterModal({ isOpen, onClose, lang }: RecruiterModalProps) {
                 <div className="text-[#eeece5] text-[11px] leading-relaxed">
                   <strong>{isPl ? "Stanowiska:" : "Roles:"}</strong>{" "}
                   {isPl
-                    ? "Head of R&D · Tech Lead · Główny Architekt Embedded & IIoT · Architekt Systemów MES (OT/IT) · Senior Inżynier Automatyki (PLC)"
-                    : "Head of R&D · Tech Lead · Lead Embedded & IIoT Architect · Industrial MES Architect (OT/IT) · Senior Automation (PLC) Engineer"}
+                    ? "Controls Engineer (PLC / Machine R&D) · Inżynier Systemów IMS & SCADA · Lider Prototypowania Maszyn R&D · Architekt MES (OT/IT) · MSI Measurement Systems Engineer"
+                    : "Controls Engineer (PLC / Machine R&D) · IMS & SCADA Systems Engineer · R&D Machine Prototyping Lead · Industrial MES Architect (OT/IT) · MSI Measurement Systems Engineer"}
                 </div>
                 <div className="text-[#94a3b8] text-[10px] flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
                   <span>⚡ {isPl ? "Dostępność: Natychmiast / 2 tyg." : "Availability: Immediate / 2 Weeks"}</span>
-                  <span>📍 {isPl ? "Tryb: Zdalnie / Hybrydowo / Delegacje UE" : "Mode: Remote / Hybrid / EU Travel"}</span>
+                  <span>📍 {isPl ? "Lokalizacja: Polska (woj. pomorskie) · Gotowość do relokacji / Zdalnie UE" : "Location: Poland (Pomorskie) · Open to Relocation / Remote EU"}</span>
                 </div>
               </div>
 
@@ -185,19 +187,17 @@ export function RecruiterModal({ isOpen, onClose, lang }: RecruiterModalProps) {
                   </div>
                   <div className="flex flex-wrap gap-1.5 font-mono text-[10px] sm:text-[10.5px]">
                     {[
-                      "C / C++ (C++17/20)",
+                      "ST / SCL (Structured Text IEC 61131-3)",
+                      "Python (FastAPI, Asyncio, MSA / SPC)",
+                      "C# / .NET (Hardware & Test Systems)",
+                      "C / C++ (C++17/20, PlatformIO)",
                       "Kotlin (Android SDK)",
-                      "ST / SCL (Structured Text)",
                       "LAD (Ladder Diagram)",
                       "FBD (Function Block)",
                       "SFC (Sequential Function Chart)",
-                      "IL / AWL (Instruction List)",
-                      "Python (FastAPI & Asyncio)",
-                      "TypeScript",
-                      "JavaScript",
-                      "SQL (PostgreSQL / SQLite)",
-                      "InfluxQL (Time-Series OEE)",
-                      "Bash / Shell (Linux Edge)",
+                      "TypeScript / React 19",
+                      "SQL (PostgreSQL / SQLite / TimescaleDB)",
+                      "Bash / Shell (Linux Edge IPC)",
                     ].map((langItem) => (
                       <span
                         key={langItem}
@@ -212,27 +212,27 @@ export function RecruiterModal({ isOpen, onClose, lang }: RecruiterModalProps) {
                 {/* Industrial Hardware, Edge & Automation */}
                 <div className="space-y-1.5">
                   <div className="text-[10px] font-mono text-cyan-400 uppercase tracking-wider font-semibold">
-                    {isPl ? "Systemy Wbudowane, Automatyka & Platformy:" : "Embedded Systems, Automation & Platforms:"}
+                    {isPl ? "Systemy Sterowania, IMS/SCADA & Prototypowanie Maszyn:" : "Controls, IMS/SCADA & Machine Prototyping:"}
                   </div>
                   <div className="flex flex-wrap gap-1.5 font-mono text-[10px] sm:text-[10.5px]">
                     {[
-                      "FreeRTOS & ESP-IDF",
                       "Siemens S7 (TIA Portal)",
-                      "Factory I/O (3D Digital Twin)",
-                      "CAD/CAM (AutoCAD/Fusion/SolidWorks)",
-                      "CNC Laser Cutting (Trumpf/Bystronic)",
-                      "Control Cabinets (Szafy Sterownicze)",
-                      "Android POS & Fiscal RS-232",
-                      "ESP32-C6 / STM32 / ARM",
-                      "Industrial Wireless Mesh (<10ms)",
-                      "Embedded Linux (RPi/IPC)",
-                      "React 19 & Next.js",
-                      "HTML5 Canvas Digital Twins",
+                      "Beckhoff TwinCAT",
+                      "Ignition SCADA",
+                      "OPC UA & MQTT",
+                      "MES Integration (OT/IT)",
                       "OpenCV Computer Vision",
-                      "RS-485 / Modbus / CAN",
-                      "Robotics (UR-5 / Sick Vision)",
-                      "Lean & Process Optimization",
-                      "Agile / Scrum / Jira",
+                      "Sick Vision / Cognex Sensors",
+                      "Hardware Interfacing (RS-232, GPIB, USB)",
+                      "Measurement Systems Analysis (MSA / Gage R&R)",
+                      "Statistical Process Control (SPC)",
+                      "Factory I/O (3D Digital Twin)",
+                      "CAD/CAM (SolidWorks / Fusion 360 / AutoCAD)",
+                      "Control Cabinets (Szafy Sterownicze)",
+                      "ESP32-C6 / STM32 Microcontrollers",
+                      "Wireless P2P Mesh (<10ms)",
+                      "Robotics (UR-5)",
+                      "Lean Six Sigma & OEE (+33%)",
                     ].map((skill) => (
                       <span
                         key={skill}

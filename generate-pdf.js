@@ -28,8 +28,8 @@ const CV_DATA = {
   en: {
     filename: 'cv-roman-deyneko-en.pdf',
     name: 'Roman Deyneko',
-    role: 'Head of R&D | Lead Hardware, Embedded Systems & Full-Stack Architect',
-    meta: 'Przechlewo, Pomorskie, Poland  ·  Dual PL / UA Citizen  ·  Full EU Work Rights (No Visa Needed)  ·  Remote (EU) / Hybrid / Travel',
+    role: 'Controls & Automation Engineer | IMS & Industrial Systems Architect | R&D Machine Prototyping Lead',
+    meta: 'Przechlewo, Pomorskie, Poland  ·  Dual PL / UA Citizen  ·  Full EU Work Rights  ·  Open to Relocation / Hybrid / Remote (EU)',
     links: [
       { text: '+48 791 265 019', url: 'tel:+48791265019', label: 'Tel/WhatsApp' },
       { text: 'm.pnikut@gmail.com', url: 'mailto:m.pnikut@gmail.com', label: 'Email' },
@@ -37,13 +37,13 @@ const CV_DATA = {
       { text: 'github.com/NeKoRoM', url: 'https://github.com/NeKoRoM', label: 'GitHub' },
       { text: 'linkedin.com/in/roman-deyneko', url: 'https://linkedin.com/in/roman-deyneko', label: 'LinkedIn' }
     ],
-    summary: 'Mechatronics & Embedded Systems Architect fusing industrial automation (Siemens S7, Factory I/O, Laser CNC, EPLAN) with cutting-edge robotics (UR-5), zero-router wireless mesh (ESP32-C6 ESP-NOW <10ms), Android hardware integration (Kotlin/BLE/RS-232), and real-time React 19 Canvas MES software. Rapid ROI via micro-downtime elimination (-40%), oven energy optimization (71.1k PLN/yr gas savings), and pre-commissioning in Factory I/O.',
+    summary: 'Controls & Industrial Systems Engineer fusing automated machine prototyping (Siemens S7, Beckhoff TwinCAT, Structured Text IEC 61131-3, Factory I/O) with IMS & SCADA architecture (Ignition, MES, OPC UA, MQTT, Python), vision systems (OpenCV, Sick), and statistical quality systems (MSA, Gage R&R, SPC). Documented ROI: -40% micro-downtime, 71.1k PLN/yr gas savings, and zero-loss telemetry streams.',
     kpis: [
       { val: '+33%', lbl: 'Line Throughput', sub: '71.1k PLN/yr Gas Saved' },
-      { val: '-40%', lbl: 'Downtime Cut', sub: 'Siemens S7 & Line OEE' },
-      { val: 'Factory I/O', lbl: 'Virtual Commissioning', sub: 'Laser CNC, CAD & UR-5' },
-      { val: '<10ms', lbl: 'Mesh Latency', sub: 'Zero-Router ESP-NOW' },
-      { val: '100%', lbl: 'Zero Punch Loss', sub: 'rpi2 Edge Gateway' },
+      { val: '-40%', lbl: 'Downtime Cut', sub: 'Siemens S7 (ST Logic)' },
+      { val: 'Factory I/O', lbl: 'Virtual Commissioning', sub: 'TwinCAT, CAD & UR-5' },
+      { val: 'SCADA / MES', lbl: 'Industrial Data', sub: 'Ignition, OPC UA & MQTT' },
+      { val: '<10ms', lbl: 'Mesh Latency', sub: 'ESP32-C6 / Edge IPC' },
       { val: '493 ECTS', lbl: 'Triple Degree', sub: 'M.Sc. + 2x B.Sc. PANS' }
     ],
     sections: {
@@ -103,24 +103,24 @@ const CV_DATA = {
       { name: 'MostCentrService & KasaMobile Hardware POS', desc: 'Android (Kotlin/Compose) app communicating via BLE/SPP & RS-232 with Posnet/Novitus/Elzab fiscal printers and industrial scales.' }
     ],
     skills: [
-      { cat: 'PLC & Automation', val: 'Siemens S7 (TIA Portal), OpenCV (Vision/Image Analysis), IEC 61131-3, Factory I/O, PROFINET, Modbus, IO-Link, UR-5' },
-      { cat: 'CAD & Fabrication', val: 'AutoCAD, Fusion 360, SolidWorks, EPLAN (Electric P8), Laser CNC (G-code, Nesting), Szafy Sterownicze (VFD, Safety Relays)' },
-      { cat: 'Mobile & Android', val: 'Kotlin, Jetpack Compose, Coroutines & Flow, Hilt, Room, Clean Architecture, Bluetooth (BLE/SPP), RS-232, CameraX / ML Kit' },
-      { cat: 'Embedded & Mesh', val: 'C/C++ (PlatformIO), FreeRTOS, ESP-IDF, ESP32-C6 (ESP-NOW Mesh <10ms), STM32, Edge Linux (Raspberry Pi, Read-Only Rootfs)' },
-      { cat: 'Full-Stack & Lead', val: 'Python (FastAPI), React 19 Canvas (Digital Twins), SQL, Docker, Agile/Scrum (Jira), Lean & OEE (+33%), ISO Audit, 493 ECTS' }
+      { cat: 'Controls & PLC', val: 'Siemens S7 (TIA Portal), Beckhoff (TwinCAT), Structured Text (IEC 61131-3), OpenCV / Sick Vision, Factory I/O, PROFINET, Modbus RTU/TCP, UR-5' },
+      { cat: 'IMS & SCADA', val: 'Ignition SCADA, MES Integration, OPC UA, MQTT, InfluxDB / PostgreSQL, Python (FastAPI, Asyncio), REST APIs, Digital Twins' },
+      { cat: 'Hardware & Edge', val: 'ESP32-C6 (ESP-NOW Mesh <10ms), STM32, C/C++ (PlatformIO), FreeRTOS, Control Cabinets (VFD, Safety), CAD/CAM (SolidWorks, EPLAN)' },
+      { cat: 'Testing & Quality', val: 'Python / C# Instrument Interfacing (RS-232, GPIB, USB), MSA (Gage R&R), SPC, Android SDK (Kotlin POS), ISO Auditing (9001/14001)' },
+      { cat: 'Management & R&D', val: 'M.Sc. Management (120 ECTS), CAPEX & R&D Lifecycle, Operations Research, Agile / Scrum (Jira), Lean Six Sigma & OEE (+33%)' }
     ],
     academic: {
       degrees: 'Mgr (M.Sc.) Management (120 ECTS) · Inż. (B.Sc.) Computer Science (213 ECTS) · Inż. (B.Sc.) Automation & Electronics (160 ECTS) — PANS (493 ECTS Total, 1,880h+ Practicum)',
-      target: 'Target Roles: Head of R&D · Tech Lead · Head of Automation · Lead Embedded & IIoT Architect · Industrial MES Architect · Senior Automation Engineer',
-      terms: 'Compensation: Open to Company Offers (B2B + VAT / UoP)   ·   Availability: Immediate / 2 Weeks   ·   Mode: Remote (EU) / Hybrid / Travel'
+      target: 'Target Roles: Controls Engineer · IMS Engineer · R&D Machine Prototyping Lead · Automation Team Supervisor · MSI Measurement Systems Engineer',
+      terms: 'Compensation: Open to Company Offers (UoP / B2B)   ·   Availability: Immediate / 2 Weeks   ·   Location: Poland (Open to Relocation / Hybrid / Remote)'
     },
     rodo: 'I hereby consent to my personal data being processed for the purpose of recruitment processes in accordance with the EU General Data Protection Regulation (GDPR / RODO 2016/679).'
   },
   pl: {
     filename: 'cv-roman-deyneko-pl.pdf',
     name: 'Roman Deyneko',
-    role: 'Head of R&D | Główny Inżynier Hardware, Systemów Wbudowanych i Full-Stack',
-    meta: 'Przechlewo, woj. pomorskie  ·  Obywatel RP / UA  ·  Pełne prawa rynku pracy UE (Bez wizy)  ·  Zdalnie w UE / Hybryda / Wyjazdy',
+    role: 'Inżynier Automatyki (Controls) | Architekt IMS & SCADA | Lider Prototypowania Maszyn R&D',
+    meta: 'Przechlewo, woj. pomorskie  ·  Obywatel RP / UA  ·  Pełne prawa rynku pracy UE  ·  Gotowość do relokacji / Hybryda / Zdalnie w UE',
     links: [
       { text: '+48 791 265 019', url: 'tel:+48791265019', label: 'Tel/WhatsApp' },
       { text: 'm.pnikut@gmail.com', url: 'mailto:m.pnikut@gmail.com', label: 'Email' },
@@ -128,13 +128,13 @@ const CV_DATA = {
       { text: 'github.com/NeKoRoM', url: 'https://github.com/NeKoRoM', label: 'GitHub' },
       { text: 'linkedin.com/in/roman-deyneko', url: 'https://linkedin.com/in/roman-deyneko', label: 'LinkedIn' }
     ],
-    summary: 'Inżynier Automatyk, Mechatronik i Architekt Systemów Wbudowanych łączący automatyzację przemysłową (Siemens S7, Factory I/O, Laser CNC, EPLAN) z robotyką (UR-5), sieciami kratowymi mesh (ESP32-C6 ESP-NOW <10ms), integracją Android (Kotlin/BLE/RS-232) oraz platformami MES w React 19 Canvas. Szybki ROI dzięki redukcji mikroprzestojów (-40%), optymalizacji pieców (71.1k PLN/rok) i walidacji w Factory I/O.',
+    summary: 'Inżynier Automatyki i Systemów Przemysłowych łączący prototypowanie maszyn (Siemens S7, Beckhoff TwinCAT, Structured Text IEC 61131-3, symulacje 3D Factory I/O) z architekturą IMS & SCADA (Ignition, integracje MES, OPC UA, MQTT, Python, SQL), inspekcją wizyjną (OpenCV, Sick) oraz analizą jakości (MSA, Gage R&R, SPC). Udokumentowany zwrot z inwestycji: -40% mikroprzestojów, optymalizacja pieców (71.1k PLN/rok) i bezstratna telemetria.',
     kpis: [
       { val: '+33%', lbl: 'Przepustowość Linii', sub: '71.1k PLN/rok oszczędności' },
-      { val: '-40%', lbl: 'Redukcja Przestojów', sub: 'Siemens S7 & OEE Linii' },
-      { val: 'Factory I/O', lbl: 'Wirtualny Rozruch', sub: 'Laser CNC, CAD & UR-5' },
-      { val: '<10ms', lbl: 'Opóźnienie Mesh', sub: 'Bezrouterowy ESP-NOW' },
-      { val: '100%', lbl: 'Zero Punch Loss', sub: 'Bramka Edge rpi2' },
+      { val: '-40%', lbl: 'Redukcja Przestojów', sub: 'Siemens S7 (Kod ST)' },
+      { val: 'Factory I/O', lbl: 'Wirtualny Rozruch', sub: 'TwinCAT, CAD & UR-5' },
+      { val: 'SCADA / MES', lbl: 'Dane Przemysłowe', sub: 'Ignition, OPC UA & MQTT' },
+      { val: '<10ms', lbl: 'Opóźnienie Mesh', sub: 'ESP32-C6 / Edge IPC' },
       { val: '493 ECTS', lbl: '3 Dyplomy Wyższe', sub: 'Mgr + 2x Inż. PANS' }
     ],
     sections: {
@@ -194,16 +194,16 @@ const CV_DATA = {
       { name: 'MostCentrService & KasaMobile Sprzęt POS', desc: 'Aplikacje Android (Kotlin/Compose) integrujące przez BLE/SPP i RS-232 drukarki fiskalne Posnet/Novitus/Elzab i wagi przemysłowe.' }
     ],
     skills: [
-      { cat: 'Automatyka & PLC', val: 'Siemens S7 (TIA Portal), OpenCV (Analiza Obrazu), IEC 61131-3, Factory I/O, PROFINET, Modbus RTU/TCP, IO-Link, UR-5' },
-      { cat: 'CAD & Wytwarzanie', val: 'AutoCAD, Fusion 360, SolidWorks, EPLAN (Electric P8), Laser CNC (G-code, Nesting), Szafy Sterownicze (VFD, Safety)' },
-      { cat: 'Mobile & Android', val: 'Kotlin, Jetpack Compose, Coroutines & Flow, Hilt, Room, Clean Architecture, Bluetooth (BLE/SPP), RS-232, CameraX / ML Kit' },
-      { cat: 'Systemy Wbudowane', val: 'C/C++ (PlatformIO), FreeRTOS, ESP-IDF, ESP32-C6 (ESP-NOW Mesh <10ms), STM32, Edge Linux (Raspberry Pi, Read-Only)' },
-      { cat: 'Full-Stack & Zespół', val: 'Python (FastAPI), React 19 Canvas (Cyfrowy Bliźniak), SQL, Docker, Agile/Scrum (Jira), Lean & OEE (+33%), Audyt ISO, 493 ECTS' }
+      { cat: 'Controls & PLC', val: 'Siemens S7 (TIA Portal), Beckhoff (TwinCAT), Structured Text (IEC 61131-3), OpenCV / Sick Vision, Factory I/O, PROFINET, Modbus RTU/TCP, UR-5' },
+      { cat: 'IMS & SCADA', val: 'SCADA Ignition, Integracja MES, OPC UA, MQTT, InfluxDB / PostgreSQL, Python (FastAPI, Asyncio), REST APIs, Cyfrowy Bliźniak' },
+      { cat: 'Hardware & Edge', val: 'ESP32-C6 (ESP-NOW Mesh <10ms), STM32, C/C++ (PlatformIO), FreeRTOS, Szafy Sterownicze (VFD, Safety), CAD/CAM (SolidWorks, EPLAN)' },
+      { cat: 'Pomiary & Testy', val: 'Automatyzacja pomiarów Python / C#, Interfejsy przyrządów (RS-232, GPIB, USB), MSA (Gage R&R), SPC, Android POS (Kotlin/RS-232), Audyt ISO' },
+      { cat: 'Zarządzanie & R&D', val: 'Mgr Zarządzania (120 ECTS), Cykl życia maszyn R&D, Badania operacyjne, CAPEX, Agile / Scrum (Jira), Lean Six Sigma & OEE (+33%)' }
     ],
     academic: {
       degrees: 'Mgr Zarządzania (120 ECTS) · Inż. Informatyki (213 ECTS) · Inż. Automatyki i Elektroniki (160 ECTS) — PANS w Jarosławiu (Łącznie 493 ECTS, 1880h+ praktyk)',
-      target: 'Docelowe Stanowiska: Head of R&D · Tech Lead · Head of Automation · Główny Architekt Embedded & IIoT · Architekt Systemów MES · Senior Automatyk',
-      terms: 'Wynagrodzenie: Do uzgodnienia / Oferta firmy (B2B / UoP)   ·   Dostępność: Od zaraz / 2 tyg.   ·   Tryb: Zdalnie / Hybryda / Delegacje'
+      target: 'Docelowe Stanowiska: Controls Engineer · IMS Engineer · Lider Prototypowania Maszyn R&D · Supervisor Zespołu Automatyki · MSI Measurement Software Engineer',
+      terms: 'Wynagrodzenie: Do uzgodnienia / Oferta firmy (UoP / B2B)   ·   Dostępność: Od zaraz / 2 tyg.   ·   Lokalizacja: Polska (Gotowość do relokacji / Hybryda / Zdalnie)'
     },
     rodo: 'Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu rekrutacji zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. (RODO).'
   }
